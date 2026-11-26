@@ -125,6 +125,7 @@ def _install_stubs() -> None:
         "homeassistant.exceptions",
         ConfigEntryAuthFailed=type("ConfigEntryAuthFailed", (Exception,), {}),
         ConfigEntryNotReady=type("ConfigEntryNotReady", (Exception,), {}),
+        HomeAssistantError=type("HomeAssistantError", (Exception,), {}),
     )
     _register("homeassistant.core", HomeAssistant=object)
     _register("homeassistant.util", slugify=_slugify)

@@ -77,7 +77,7 @@ def test_trigger_pressure_write_scales_back(setup_entities, mpv_devices):
 # --------------------------------------------------------------------------
 def test_selects_created(setup_entities, mpv_devices):
     entities, _ = setup_entities("select", mpv_devices)
-    assert set(_by_dp(entities)) == {"106", "125", "118", "123"}
+    assert set(_by_dp(entities)) == {"106", "125", "118", "123", "124"}
 
 
 def test_mode_switch_options_by_int_key(setup_entities, mpv_devices):
@@ -121,3 +121,112 @@ def test_no_binary_sensors(setup_entities, mpv_devices):
 def test_no_switches(setup_entities, mpv_devices):
     entities, _ = setup_entities("switch", mpv_devices)
     assert entities == []
+
+
+# --------------------------------------------------------------------------
+# Pump speed (dp 124)
+# --------------------------------------------------------------------------
+def _with_dp124(devices: list[dict], value) -> list[dict]:
+    for dp in devices[0]["dps"]:
+        if dp["dpId"] == "124":
+            dp["dpValue"] = value
+    return devices
+
+
+def _speed(entities: list):
+    return _by_dp(entities)["124"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "option"),
+    [
+        (70177, "v1"),
+        (139810, "v2"),
+        (209443, "v3"),
+        (70449, "v1"),
+        ("139810", "v2"),
+    ],
+)
+def test_pump_speed_decodes(setup_entities, mpv_devices, raw, option):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, raw))
+    assert _speed(entities).current_option == option
+
+
+@pytest.mark.parametrize("raw", [70178, 0, 0x44444, 0x12221])
+def test_pump_speed_inconsistent_is_unknown(setup_entities, mpv_devices, raw):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, raw))
+    select = _speed(entities)
+    assert select.current_option is None
+    assert select.extra_state_attributes == {"raw_value": raw}
+
+
+def test_pump_speed_unique_id_and_options(setup_entities, mpv_devices):
+    select = _speed(setup_entities("select", mpv_devices)[0])
+    assert (
+        select._attr_unique_id == f"fairland_{mpv_devices[0]['id']}_select_pump_speed"
+    )
+    assert select._attr_options == ["v1", "v2", "v3"]
+    assert select._attr_translation_key == "sand_cylinder_pump_speed"
+
+
+def test_pump_speed_write_keeps_unknown_nibbles(setup_entities, mpv_devices):
+    entities, client = setup_entities("select", mpv_devices)
+    asyncio.run(_speed(entities).async_select_option("v3"))
+    assert client.calls == [(mpv_devices[0]["id"], "124", 209715)]
+    assert isinstance(client.calls[0][2], int)
+
+
+def test_pump_speed_write_from_observed_unit(setup_entities, mpv_devices):
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 70177))
+    select = _speed(entities)
+    asyncio.run(select.async_select_option("v2"))
+    assert client.calls == [(mpv_devices[0]["id"], "124", 139810)]
+    # Optimistic until the poll catches up.
+    assert select.current_option == "v2"
+
+
+def test_pump_speed_pending_clears_when_confirmed(setup_entities, mpv_devices):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, 70177))
+    select = _speed(entities)
+    asyncio.run(select.async_select_option("v3"))
+    _with_dp124([select._device_info], 209443)
+    assert select.current_option == "v3"
+    assert select.coordinator.shared_pending_writes == {}
+
+
+def test_pump_speed_invalid_option_not_written(setup_entities, mpv_devices):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entities, client = setup_entities("select", mpv_devices)
+    with pytest.raises(HomeAssistantError):
+        asyncio.run(_speed(entities).async_select_option("v9"))
+    assert client.calls == []
+
+
+def test_pump_speed_unreadable_value_refuses_write(setup_entities, mpv_devices):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 70177))
+    select = _speed(entities)
+    _with_dp124([select._device_info], None)
+    with pytest.raises(HomeAssistantError):
+        asyncio.run(select.async_select_option("v2"))
+    assert client.calls == []
+
+
+def test_pump_speed_not_created_when_dp124_not_int(setup_entities, mpv_devices):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, "garbage"))
+    assert "124" not in _by_dp(entities)
+
+
+@pytest.mark.parametrize(
+    "fixture", ["heat_pump.json", "salt_machine.json", "salt_machine_tt_pure.json"]
+)
+def test_pump_speed_only_on_sand_cylinder(setup_entities, fixture):
+    devices = load_fixture(fixture)
+    assert any(dp["dpId"] == "124" for dp in devices[0]["dps"])
+    for platform in ("select", "sensor", "number", "switch"):
+        entities, _ = setup_entities(platform, devices)
+        assert not any(
+            "pump_speed" in str(getattr(e, "_attr_unique_id", "")) for e in entities
+        )

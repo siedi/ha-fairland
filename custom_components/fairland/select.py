@@ -20,6 +20,7 @@ import struct
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.util import slugify
 
@@ -209,6 +210,50 @@ INTER_JET_SELECT_TYPES: dict[str, dict[str, Any]] = {
 }
 
 
+# Multiport valve pump speed (sandCylinder dp 124). The value packs the
+# selected speed (1-3) into nibbles 0, 3 and 4; nibbles 1 and 2 have an
+# unknown meaning and differ per device, so writes keep them. Inferred from
+# one unit (V1=70177, V2=139810, V3=209443) and the fixture value 70449.
+SAND_CYLINDER_PUMP_SPEED_DP_ID = "124"
+SAND_CYLINDER_PUMP_SPEED_OPTIONS: dict[int, str] = {1: "v1", 2: "v2", 3: "v3"}
+_PUMP_SPEED_MASK = 0xFF00F
+
+
+def _parse_int(raw: Any) -> int | None:
+    """Return raw as int, None if not int-parseable."""
+    if isinstance(raw, bool):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def decode_pump_speed(raw: Any) -> int | None:
+    """Return the speed (1-3) from a dp 124 value, None if inconsistent."""
+    value = _parse_int(raw)
+    if value is None or value < 0:
+        return None
+    nibbles = {(value >> shift) & 0xF for shift in (0, 12, 16)}
+    if len(nibbles) != 1:
+        return None
+    speed = nibbles.pop()
+    return speed if speed in SAND_CYLINDER_PUMP_SPEED_OPTIONS else None
+
+
+def encode_pump_speed(current: int, speed: int) -> int:
+    """Set the speed nibbles of a dp 124 value, keeping the other bits."""
+    return (current & ~_PUMP_SPEED_MASK) | speed | speed << 12 | speed << 16
+
+
+def _has_pump_speed(device_info: dict[str, Any]) -> bool:
+    """Return True when the device reports an int-parseable dp 124."""
+    for dp in device_info.get("dps", []):
+        if dp.get("dpId") == SAND_CYLINDER_PUMP_SPEED_DP_ID:
+            return _parse_int(dp.get("dpValue")) is not None
+    return False
+
+
 def _enum_int_keys(dp: dict[str, Any]) -> set[int]:
     """Return the set of integer enum keys advertised in a dp's dpProperty."""
     try:
@@ -332,6 +377,13 @@ async def async_setup_entry(
             if category == SALT_MACHINE_CATEGORY_CODE and has_vsp(device_info):
                 entities.append(
                     FairlandVspSpeedSelect(
+                        coordinator=entry.runtime_data.coordinator,
+                        device_info=device_info,
+                    )
+                )
+            if category == SAND_CYLINDER_CATEGORY_CODE and _has_pump_speed(device_info):
+                entities.append(
+                    FairlandSandCylinderPumpSpeedSelect(
                         coordinator=entry.runtime_data.coordinator,
                         device_info=device_info,
                     )
@@ -598,3 +650,99 @@ class FairlandVspSpeedSelect(FairlandVspEntity, SelectEntity):
             LOGGER.error("Refusing to set unknown VSP speed option: %r", option)
             return
         await self._async_write_vsp(speed=speed)
+
+
+class FairlandSandCylinderPumpSpeedSelect(FairlandEntity, SelectEntity):
+    """Pump speed for multiport valves (sandCylinder dp 124)."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:speedometer"
+    _attr_translation_key = "sand_cylinder_pump_speed"
+    _attr_options = list(SAND_CYLINDER_PUMP_SPEED_OPTIONS.values())
+
+    def __init__(
+        self,
+        coordinator: FairlandDataUpdateCoordinator,
+        device_info: dict[str, Any],
+    ) -> None:
+        """Initialize the pump speed select."""
+        super().__init__(coordinator)
+
+        self._device_info = device_info
+        self._device_id = device_info["id"]
+        self._dp_id = SAND_CYLINDER_PUMP_SPEED_DP_ID
+        self._attr_unique_id = f"{DOMAIN}_{self._device_id}_select_pump_speed"
+
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, self._device_id)},
+            name=device_info["deviceName"],
+            manufacturer="Fairland",
+            model=device_info.get("deviceName", "Unknown"),
+            sw_version=device_info.get("version", "Unknown"),
+        )
+
+    @property
+    def available(self) -> bool:
+        """Return if entity is available."""
+        return self.coordinator.last_update_success
+
+    def _raw(self) -> Any:
+        """Return the current dp 124 value, honoring pending writes."""
+        for dp in self._device_info.get("dps", []):
+            if dp.get("dpId") == self._dp_id:
+                return self._effective_shared_dp_value(
+                    self._device_id, self._dp_id, dp.get("dpValue")
+                )
+        return None
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the selected pump speed."""
+        speed = decode_pump_speed(self._raw())
+        return None if speed is None else SAND_CYLINDER_PUMP_SPEED_OPTIONS[speed]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the raw dp value."""
+        return {"raw_value": self._raw()}
+
+    async def async_select_option(self, option: str) -> None:
+        """Write a new pump speed, keeping the unknown nibbles."""
+        speed = next(
+            (i for i, o in SAND_CYLINDER_PUMP_SPEED_OPTIONS.items() if o == option),
+            None,
+        )
+        if speed is None:
+            msg = f"Unknown pump speed option: {option!r}"
+            raise HomeAssistantError(msg)
+        current = _parse_int(self._raw())
+        if current is None or current < 0:
+            msg = f"Pump speed write refused: dp {self._dp_id} unreadable"
+            raise HomeAssistantError(msg)
+        value = encode_pump_speed(current, speed)
+        try:
+            await self.coordinator.config_entry.runtime_data.client.set_device_status(
+                self._device_id,
+                self._dp_id,
+                value,
+            )
+        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
+            msg = f"Error setting pump speed: {ex}"
+            raise HomeAssistantError(msg) from ex
+        self._note_shared_pending_write(self._device_id, self._dp_id, value)
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
+
+    async def async_added_to_hass(self) -> None:
+        """When entity is added to hass."""
+        self.async_on_remove(
+            self.coordinator.async_add_listener(self._handle_coordinator_update)
+        )
+
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        for device in self.coordinator.data:
+            if device["id"] == self._device_id:
+                self._device_info = device
+                self.async_write_ha_state()
+                break

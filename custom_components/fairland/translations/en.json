@@ -124,6 +124,14 @@
           "pump_off": "Turn pump off"
         }
       },
+      "sand_cylinder_pump_speed": {
+        "name": "Pump Speed",
+        "state": {
+          "v1": "V1",
+          "v2": "V2",
+          "v3": "V3"
+        }
+      },
       "sand_cylinder_pressure_unit": {
         "name": "Pressure Unit",
         "state": {
