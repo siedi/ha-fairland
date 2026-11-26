@@ -716,8 +716,10 @@ class FairlandSandCylinderPumpSpeedSelect(FairlandEntity, SelectEntity):
             msg = f"Unknown pump speed option: {option!r}"
             raise HomeAssistantError(msg)
         current = _parse_int(self._raw())
-        if current is None or current < 0:
-            msg = f"Pump speed write refused: dp {self._dp_id} unreadable"
+        if current is None or decode_pump_speed(current) is None:
+            msg = (
+                f"Pump speed write refused: dp {self._dp_id} unreadable or undecodable"
+            )
             raise HomeAssistantError(msg)
         value = encode_pump_speed(current, speed)
         try:

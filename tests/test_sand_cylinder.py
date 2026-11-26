@@ -230,3 +230,13 @@ def test_pump_speed_only_on_sand_cylinder(setup_entities, fixture):
         assert not any(
             "pump_speed" in str(getattr(e, "_attr_unique_id", "")) for e in entities
         )
+
+
+@pytest.mark.parametrize("raw", [0x12221, 0])
+def test_pump_speed_undecodable_refuses_write(setup_entities, mpv_devices, raw):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, raw))
+    with pytest.raises(HomeAssistantError):
+        asyncio.run(_speed(entities).async_select_option("v2"))
+    assert client.calls == []
