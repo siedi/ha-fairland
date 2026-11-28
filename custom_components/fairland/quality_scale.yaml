@@ -36,3 +36,8 @@ rules:
   test-before-configure: done
   test-before-setup: done
   unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: Failed writes raise HomeAssistantError, invalid options ServiceValidationError (#120).

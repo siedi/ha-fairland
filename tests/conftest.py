@@ -121,10 +121,13 @@ def _install_stubs() -> None:
         HVACAction=_AttrStr(),
         HVACMode=_AttrStr(),
     )
+    _ha_error = type("HomeAssistantError", (Exception,), {})
     _register(
         "homeassistant.exceptions",
         ConfigEntryAuthFailed=type("ConfigEntryAuthFailed", (Exception,), {}),
         ConfigEntryNotReady=type("ConfigEntryNotReady", (Exception,), {}),
+        HomeAssistantError=_ha_error,
+        ServiceValidationError=type("ServiceValidationError", (_ha_error,), {}),
     )
     _register("homeassistant.core", HomeAssistant=object)
     _register("homeassistant.util", slugify=_slugify)
@@ -230,8 +233,12 @@ class FakeClient:
 
     def __init__(self) -> None:
         self.calls: list[tuple] = []
+        # Set to an exception instance to make every write fail with it.
+        self.fail: Exception | None = None
 
     async def set_device_status(self, device_id, dp_id, value):
+        if self.fail is not None:
+            raise self.fail
         self.calls.append((device_id, dp_id, value))
 
 

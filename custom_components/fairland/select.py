@@ -20,6 +20,7 @@ import struct
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.util import slugify
 
@@ -397,8 +398,8 @@ class FairlandWaterPumpModeSelect(FairlandEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Write a new mode to the pump."""
         if option not in self._option_to_int:
-            LOGGER.error("Refusing to set unknown mode option: %r", option)
-            return
+            msg = f"Unknown mode option: {option!r}"
+            raise ServiceValidationError(msg)
         target_int = self._option_to_int[option]
         try:
             await self.coordinator.config_entry.runtime_data.client.set_device_status(
@@ -406,15 +407,16 @@ class FairlandWaterPumpModeSelect(FairlandEntity, SelectEntity):
                 WATER_PUMP_MODE_DP_ID,
                 target_int,
             )
-            # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
-            # 2-4 s zurück, ein sofortiger Refresh würde den alten Wert lesen
-            # und die UI zurückspringen lassen (#77).
-            self._note_pending_write(WATER_PUMP_MODE_DP_ID, target_int)
-            self._attr_current_option = option
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting mode: %s", ex)
+            msg = f"Error setting mode: {ex}"
+            raise HomeAssistantError(msg) from ex
+        # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
+        # 2-4 s zurück, ein sofortiger Refresh würde den alten Wert lesen
+        # und die UI zurückspringen lassen (#77).
+        self._note_pending_write(WATER_PUMP_MODE_DP_ID, target_int)
+        self._attr_current_option = option
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_added_to_hass(self) -> None:
         """When entity is added to hass."""
@@ -514,10 +516,8 @@ class FairlandDpSelect(FairlandEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Write a new option to the device."""
         if option not in self._option_to_int:
-            LOGGER.error(
-                "Refusing to set unknown option %r on dp %s", option, self._dp_id
-            )
-            return
+            msg = f"Unknown option {option!r} for dp {self._dp_id}"
+            raise ServiceValidationError(msg)
         target_int = self._option_to_int[option]
         # Normally the option's integer is written straight to the read dp.
         # For the swim-jet mode, the device only reacts to the packed dp 20
@@ -540,14 +540,15 @@ class FairlandDpSelect(FairlandEntity, SelectEntity):
                 write_dp,
                 write_value,
             )
-            # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
-            # 2-4 s zurück (#77).
-            self._note_pending_write(self._dp_id, target_int)
-            self._attr_current_option = option
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting option on dp %s: %s", self._dp_id, ex)
+            msg = f"Error setting option on dp {self._dp_id}: {ex}"
+            raise HomeAssistantError(msg) from ex
+        # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
+        # 2-4 s zurück (#77).
+        self._note_pending_write(self._dp_id, target_int)
+        self._attr_current_option = option
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_added_to_hass(self) -> None:
         """When entity is added to hass."""
@@ -595,6 +596,6 @@ class FairlandVspSpeedSelect(FairlandVspEntity, SelectEntity):
         """Write a new VSP speed, keeping the toggle."""
         speed = next((i for i, o in VSP_SPEED_OPTIONS.items() if o == option), None)
         if speed is None:
-            LOGGER.error("Refusing to set unknown VSP speed option: %r", option)
-            return
+            msg = f"Unknown VSP speed option: {option!r}"
+            raise ServiceValidationError(msg)
         await self._async_write_vsp(speed=speed)

@@ -13,6 +13,7 @@ from homeassistant.components.climate.const import (
     HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, PRECISION_WHOLE, UnitOfTemperature
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
@@ -284,46 +285,38 @@ class FairlandClimate(FairlandEntity, ClimateEntity):
                     else:
                         self._attr_hvac_action = HVACAction.IDLE
 
+    async def _async_write(self, dp_id: str, value: Any, action: str) -> None:
+        """Write one dp, raising HomeAssistantError when the cloud call fails."""
+        try:
+            await self.coordinator.config_entry.runtime_data.client.set_device_status(
+                self._device_id, dp_id, value
+            )
+        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
+            msg = f"Error {action}: {ex}"
+            raise HomeAssistantError(msg) from ex
+        self._note_pending_write(dp_id, value)
+
     async def async_set_preset_mode(self, preset_mode):
         """Set new preset mode."""
-        try:
-            mode_value = self._preset_modes_reverse_map.get(preset_mode)
-            if mode_value is not None:
-                await (
-                    self.coordinator.config_entry.runtime_data.client.set_device_status(
-                        self._device_id,
-                        "102",  # Running mode data point
-                        mode_value,
-                    )
-                )
-                self._note_pending_write("102", mode_value)
-                self._attr_preset_mode = preset_mode
-                self.async_write_ha_state()
-                self._schedule_write_refresh()
-            else:
-                LOGGER.error(f"Unknown preset mode: {preset_mode}")
-        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error(f"Error setting preset mode: {ex}")
+        mode_value = self._preset_modes_reverse_map.get(preset_mode)
+        if mode_value is None:
+            msg = f"Unknown preset mode: {preset_mode!r}"
+            raise ServiceValidationError(msg)
+        await self._async_write("102", mode_value, "setting preset mode")
+        self._attr_preset_mode = preset_mode
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_set_temperature(self, **kwargs):
         """Set new target temperature."""
         temperature = kwargs.get(ATTR_TEMPERATURE)
         if temperature is None:
             return
-
-        try:
-            raw_value = self._scale_write("107", temperature)
-            await self.coordinator.config_entry.runtime_data.client.set_device_status(
-                self._device_id,
-                "107",  # Target temperature data point
-                raw_value,
-            )
-            self._note_pending_write("107", raw_value)
-            self._attr_target_temperature = temperature
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
-        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting temperature: %s", ex)
+        raw_value = self._scale_write("107", temperature)
+        await self._async_write("107", raw_value, "setting temperature")
+        self._attr_target_temperature = temperature
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_set_hvac_mode(self, hvac_mode):
         """Set new HVAC mode."""
@@ -331,63 +324,39 @@ class FairlandClimate(FairlandEntity, ClimateEntity):
             await self.async_turn_off()
             return
 
+        mode_value = HVAC_MODE_REVERSE_MAP.get(hvac_mode)
+        if mode_value is None:
+            msg = f"Unknown HVAC mode: {hvac_mode!r}"
+            raise ServiceValidationError(msg)
+
         # If currently off, turn on first
         if not self._is_on:
             await self.async_turn_on()
 
-        # Set the mode
-        try:
-            mode_value = HVAC_MODE_REVERSE_MAP.get(hvac_mode)
-            if mode_value is not None:
-                await (
-                    self.coordinator.config_entry.runtime_data.client.set_device_status(
-                        self._device_id,
-                        "106",  # Operating mode data point
-                        mode_value,
-                    )
-                )
-                self._note_pending_write("106", mode_value)
-                self._attr_hvac_mode = hvac_mode
-                self.async_write_ha_state()
-                self._schedule_write_refresh()
-        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting HVAC mode: %s", ex)
+        await self._async_write("106", mode_value, "setting HVAC mode")
+        self._attr_hvac_mode = hvac_mode
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_turn_on(self):
         """Turn the entity on."""
-        try:
-            await self.coordinator.config_entry.runtime_data.client.set_device_status(
-                self._device_id,
-                "101",  # Power switch data point
-                True,
-            )
-            self._note_pending_write("101", True)
-            self._is_on = True
+        await self._async_write("101", True, "turning on")
+        self._is_on = True
 
-            # Restore previous mode or set to AUTO
-            last_mode = self._attr_hvac_mode
-            if last_mode == HVACMode.OFF:
-                self._attr_hvac_mode = HVACMode.AUTO
-            else:
-                self._attr_hvac_mode = last_mode
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
-        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error turning on: %s", ex)
+        # Restore previous mode or set to AUTO
+        last_mode = self._attr_hvac_mode
+        if last_mode == HVACMode.OFF:
+            self._attr_hvac_mode = HVACMode.AUTO
+        else:
+            self._attr_hvac_mode = last_mode
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_turn_off(self):
         """Turn the entity off."""
-        try:
-            await self.coordinator.config_entry.runtime_data.client.set_device_status(
-                self._device_id,
-                "101",  # Power switch data point
-                False,
-            )
-            self._note_pending_write("101", False)
-            self._is_on = False
-            self._attr_hvac_mode = HVACMode.OFF
-            self._attr_hvac_action = HVACAction.OFF
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
-        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error turning off: %s", ex)
+        await self._async_write("101", False, "turning off")
+        self._is_on = False
+        self._attr_hvac_mode = HVACMode.OFF
+        self._attr_hvac_action = HVACAction.OFF
+        self.async_write_ha_state()
+        self._schedule_write_refresh()

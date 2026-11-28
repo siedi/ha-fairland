@@ -16,6 +16,7 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfTime,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
@@ -518,34 +519,35 @@ class FairlandNumber(FairlandEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Set new value."""
-        try:
-            # Scaled values (e.g. pH 7.4) go to the firmware as the raw
-            # integer (74); unscaled values round to the step granularity.
-            if self._scale > 0:
-                raw_value = int(round(value * (10**self._scale)))
-            elif self._attr_native_step.is_integer():
-                raw_value = int(round(value))
-            else:
-                raw_value = round(value, 2)
+        # Scaled values (e.g. pH 7.4) go to the firmware as the raw
+        # integer (74); unscaled values round to the step granularity.
+        if self._scale > 0:
+            raw_value = int(round(value * (10**self._scale)))
+        elif self._attr_native_step.is_integer():
+            raw_value = int(round(value))
+        else:
+            raw_value = round(value, 2)
 
+        try:
             await self.coordinator.config_entry.runtime_data.client.set_device_status(
                 self._device_id,
                 self._dp_id,
                 raw_value,
             )
-
-            # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
-            # 2-4 s zurück, ein sofortiger Refresh würde den alten Wert lesen
-            # und die UI zurückspringen lassen (#77). Pending-Vergleich läuft
-            # über den rohen Wert, die Anzeige über den skalierten.
-            self._note_pending_write(self._dp_id, raw_value)
-            self._attr_native_value = (
-                raw_value / (10**self._scale) if self._scale > 0 else raw_value
-            )
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting value: %s", ex)
+            msg = f"Error setting value on dp {self._dp_id}: {ex}"
+            raise HomeAssistantError(msg) from ex
+
+        # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
+        # 2-4 s zurück, ein sofortiger Refresh würde den alten Wert lesen
+        # und die UI zurückspringen lassen (#77). Pending-Vergleich läuft
+        # über den rohen Wert, die Anzeige über den skalierten.
+        self._note_pending_write(self._dp_id, raw_value)
+        self._attr_native_value = (
+            raw_value / (10**self._scale) if self._scale > 0 else raw_value
+        )
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_added_to_hass(self) -> None:
         """When entity is added to hass."""

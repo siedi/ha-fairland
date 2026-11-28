@@ -7,6 +7,7 @@ import struct
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
@@ -121,8 +122,9 @@ class FairlandSwimJetStartTimerButton(FairlandEntity, ButtonEntity):
                 SWIM_JET_MODE_STATUS_DP,
                 _pack_mode_status(SWIM_JET_TIMER_MODE, SWIM_JET_TIMER_STATUS),
             )
-            # Nudge a refresh so the Status sensor / Power switch reflect the
-            # new running state once the cloud catches up (2-4 s, #77).
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error starting swim-jet timer: %s", ex)
+            msg = f"Error starting swim-jet timer: {ex}"
+            raise HomeAssistantError(msg) from ex
+        # Nudge a refresh so the Status sensor / Power switch reflect the
+        # new running state once the cloud catches up (2-4 s, #77).
+        self._schedule_write_refresh()

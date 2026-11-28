@@ -7,6 +7,7 @@ import struct
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
@@ -276,15 +277,16 @@ class FairlandSwitch(FairlandEntity, SwitchEntity):
                 self._dp_id,
                 write_value,
             )
-            # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
-            # 2-4 s zurück, ein sofortiger Refresh würde den alten Wert lesen
-            # und die UI zurückspringen lassen (#77).
-            self._note_pending_write(self._dp_id, write_value)
-            self._is_on = value
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting switch %s: %s", self._dp_id, ex)
+            msg = f"Error setting switch {self._dp_id}: {ex}"
+            raise HomeAssistantError(msg) from ex
+        # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
+        # 2-4 s zurück, ein sofortiger Refresh würde den alten Wert lesen
+        # und die UI zurückspringen lassen (#77).
+        self._note_pending_write(self._dp_id, write_value)
+        self._is_on = value
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_turn_on(self, **kwargs) -> None:
         """Turn the switch on."""
@@ -358,13 +360,14 @@ class FairlandSwimJetPauseSwitch(FairlandEntity, SwitchEntity):
                 SWIM_JET_MODE_STATUS_DP,
                 _pack_mode_status(mode, status),
             )
-            # Hold the new run state optimistically until the cloud catches up
-            # (#77); is_on reads dp 22, so the pending write is noted there.
-            self._note_pending_write(SWIM_JET_STATUS_DP, status)
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting swim-jet pause state: %s", ex)
+            msg = f"Error setting swim-jet pause state: {ex}"
+            raise HomeAssistantError(msg) from ex
+        # Hold the new run state optimistically until the cloud catches up
+        # (#77); is_on reads dp 22, so the pending write is noted there.
+        self._note_pending_write(SWIM_JET_STATUS_DP, status)
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_turn_on(self, **kwargs) -> None:
         """Pause: suspend the currently running mode."""
