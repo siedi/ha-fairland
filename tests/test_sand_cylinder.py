@@ -148,7 +148,9 @@ def _with_dp124(devices: list[dict], value) -> list[dict]:
 
 
 def _speed(entities: list):
-    return _by_dp(entities)["124"]
+    return next(
+        e for e in entities if str(e._attr_unique_id).endswith("_select_pump_speed")
+    )
 
 
 @pytest.mark.parametrize(
@@ -369,7 +371,37 @@ def test_backwash_not_created_when_dp124_not_int(setup_entities, mpv_devices):
 
 def test_backwash_created_with_dp124(setup_entities, mpv_devices):
     entities, _ = setup_entities("select", mpv_devices)
-    assert sum(e._dp_id == "124" for e in entities) == 2
+    dev = mpv_devices[0]["id"]
+    assert sorted(e._attr_unique_id for e in entities if e._dp_id == "124") == [
+        f"fairland_{dev}_select_backwash_pump_speed",
+        f"fairland_{dev}_select_pump_speed",
+    ]
+    assert _speed(entities)._attr_unique_id == f"fairland_{dev}_select_pump_speed"
+
+
+def test_concurrent_writes_no_lost_update(setup_entities, mpv_devices):
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 70177))
+
+    async def both():
+        await asyncio.gather(
+            _speed(entities).async_select_option("v3"),
+            _backwash(entities).async_select_option("v1"),
+        )
+
+    asyncio.run(both())
+    assert client.calls[-1][2] == 209171
+    assert _speed(entities).current_option == "v3"
+    assert _backwash(entities).current_option == "v1"
+
+
+def test_refusal_messages_name_entity(setup_entities, mpv_devices):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, 0))
+    with pytest.raises(HomeAssistantError, match="^Backwash pump speed"):
+        asyncio.run(_backwash(entities).async_select_option("v1"))
+    with pytest.raises(HomeAssistantError, match="^Pump speed"):
+        asyncio.run(_speed(entities).async_select_option("v1"))
 
 
 # --------------------------------------------------------------------------

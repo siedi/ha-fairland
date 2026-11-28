@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -77,6 +78,12 @@ class FairlandEntity(CoordinatorEntity[FairlandDataUpdateCoordinator]):
         self.coordinator.shared_pending_writes[(str(device_id), str(dp_id))] = (
             value,
             time.monotonic() + PENDING_WRITE_TIMEOUT,
+        )
+
+    def _shared_write_lock(self, device_id: str, dp_id: str) -> asyncio.Lock:
+        """Return the coordinator-wide lock for a dp several entities write."""
+        return self.coordinator.shared_write_locks.setdefault(
+            (str(device_id), str(dp_id)), asyncio.Lock()
         )
 
     def _effective_shared_dp_value(

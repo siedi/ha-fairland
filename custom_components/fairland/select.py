@@ -684,6 +684,7 @@ class FairlandSandCylinderPumpSpeedSelect(FairlandEntity, SelectEntity):
     _attr_translation_key = "sand_cylinder_pump_speed"
     _attr_options = list(SAND_CYLINDER_PUMP_SPEED_OPTIONS.values())
     _unique_suffix = "pump_speed"
+    _label = "Pump speed"
 
     @staticmethod
     def _decode(raw: Any) -> int | None:
@@ -748,25 +749,24 @@ class FairlandSandCylinderPumpSpeedSelect(FairlandEntity, SelectEntity):
             None,
         )
         if speed is None:
-            msg = f"Unknown pump speed option: {option!r}"
+            msg = f"Unknown {self._label.lower()} option: {option!r}"
             raise HomeAssistantError(msg)
-        current = _parse_int(self._raw())
-        if current is None or decode_pump_speed(current) is None:
-            msg = (
-                f"Pump speed write refused: dp {self._dp_id} unreadable or undecodable"
-            )
-            raise HomeAssistantError(msg)
-        value = self._encode(current, speed)
-        try:
-            await self.coordinator.config_entry.runtime_data.client.set_device_status(
-                self._device_id,
-                self._dp_id,
-                value,
-            )
-        except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            msg = f"Error setting pump speed: {ex}"
-            raise HomeAssistantError(msg) from ex
-        self._note_shared_pending_write(self._device_id, self._dp_id, value)
+        async with self._shared_write_lock(self._device_id, self._dp_id):
+            current = _parse_int(self._raw())
+            if current is None or decode_pump_speed(current) is None:
+                msg = (
+                    f"{self._label} write refused: dp {self._dp_id} "
+                    "unreadable or undecodable"
+                )
+                raise HomeAssistantError(msg)
+            value = self._encode(current, speed)
+            client = self.coordinator.config_entry.runtime_data.client
+            try:
+                await client.set_device_status(self._device_id, self._dp_id, value)
+            except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
+                msg = f"Error setting {self._label.lower()}: {ex}"
+                raise HomeAssistantError(msg) from ex
+            self._note_shared_pending_write(self._device_id, self._dp_id, value)
         self.async_write_ha_state()
         self._schedule_write_refresh()
 
@@ -791,6 +791,7 @@ class FairlandSandCylinderBackwashSpeedSelect(FairlandSandCylinderPumpSpeedSelec
     _attr_translation_key = "sand_cylinder_backwash_pump_speed"
     _attr_entity_category = EntityCategory.CONFIG
     _unique_suffix = "backwash_pump_speed"
+    _label = "Backwash pump speed"
 
     @staticmethod
     def _decode(raw: Any) -> int | None:

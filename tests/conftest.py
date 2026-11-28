@@ -233,6 +233,7 @@ class FakeClient:
         self.calls: list[tuple] = []
 
     async def set_device_status(self, device_id, dp_id, value):
+        await asyncio.sleep(0)
         self.calls.append((device_id, dp_id, value))
 
 
@@ -252,6 +253,7 @@ class _FakeCoordinator:
         self.data = devices
         self.last_update_success = True
         self.shared_pending_writes: dict = {}
+        self.shared_write_locks: dict = {}
         self.config_entry = _FakeConfigEntry()
         self.config_entry.runtime_data = _FakeRuntime(self, client)
 

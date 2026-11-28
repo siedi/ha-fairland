@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +35,8 @@ class FairlandDataUpdateCoordinator(DataUpdateCoordinator):
         # writes for dps that several entities share (salt VSP dp 146, #107),
         # so one entity's write is seen by the others before the cloud catches up.
         self.shared_pending_writes: dict[tuple[str, str], tuple[Any, float]] = {}
+        # Serializes read-modify-write of a shared dp across its entities.
+        self.shared_write_locks: dict[tuple[str, str], asyncio.Lock] = {}
         scan_interval = config_entry.options.get(
             "scan_interval",
             config_entry.data.get("scan_interval", DEFAULT_SCAN_INTERVAL),
