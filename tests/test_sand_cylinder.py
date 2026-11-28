@@ -26,7 +26,18 @@ def _by_dp(entities: list) -> dict:
 # --------------------------------------------------------------------------
 def test_sensor_dps_created(setup_entities, mpv_devices):
     entities, _ = setup_entities("sensor", mpv_devices)
-    assert set(_by_dp(entities)) == {"101", "102", "107", "115", "116"}
+    assert set(_by_dp(entities)) == {
+        "101",
+        "102",
+        "103",
+        "104",
+        "107",
+        "110",
+        "115",
+        "116",
+        "120",
+        "121",
+    }
 
 
 def test_water_temperature_scaled(setup_entities, mpv_devices):
@@ -240,3 +251,110 @@ def test_pump_speed_undecodable_refuses_write(setup_entities, mpv_devices, raw):
     with pytest.raises(HomeAssistantError):
         asyncio.run(_speed(entities).async_select_option("v2"))
     assert client.calls == []
+
+
+# --------------------------------------------------------------------------
+# Read-only alarm window, backwash time, pump config (dp 103/104/110/120/121)
+# --------------------------------------------------------------------------
+NEW_SENSOR_DPS = {"103", "104", "110", "120", "121"}
+
+
+def _with_dp(devices: list[dict], dp_id: str, value) -> list[dict]:
+    for dp in devices[0]["dps"]:
+        if dp["dpId"] == dp_id:
+            dp["dpValue"] = value
+    return devices
+
+
+def _sensor(setup_entities, devices, dp_id):
+    return _by_dp(setup_entities("sensor", devices)[0])[dp_id]
+
+
+def test_pressure_alarm_thresholds_scaled(setup_entities, mpv_devices):
+    dps = _by_dp(setup_entities("sensor", mpv_devices)[0])
+    assert dps["103"]._attr_native_value == pytest.approx(0.05)
+    assert dps["104"]._attr_native_value == pytest.approx(0.25)
+    assert dps["103"]._attr_native_unit_of_measurement == "MPa"
+    assert dps["104"]._attr_unique_id == f"fairland_{mpv_devices[0]['id']}_104"
+
+
+@pytest.mark.parametrize(
+    ("raw", "text"),
+    [(1000, "10:00"), (830, "08:30"), (0, "00:00"), (2359, "23:59"), ("830", "08:30")],
+)
+def test_backwash_time_formatted(setup_entities, mpv_devices, raw, text):
+    sensor = _sensor(setup_entities, _with_dp(mpv_devices, "110", raw), "110")
+    assert sensor._attr_native_value == text
+    assert "raw_value" not in sensor.extra_state_attributes
+
+
+@pytest.mark.parametrize("raw", [2400, 1260, 99999, -5, "garbage", 8.5, True])
+def test_backwash_time_invalid_is_unknown(setup_entities, mpv_devices, raw):
+    sensor = _sensor(setup_entities, _with_dp(mpv_devices, "110", raw), "110")
+    assert sensor._attr_native_value is None
+    assert sensor.extra_state_attributes["raw_value"] == raw
+
+
+@pytest.mark.parametrize(
+    ("dp_id", "raw", "option"),
+    [
+        ("120", 0, "valve"),
+        ("120", 1, "modbus"),
+        ("121", 0, "vfd"),
+        ("121", 1, "fixed_speed"),
+        ("121", 2, "di"),
+    ],
+)
+def test_pump_config_enums(setup_entities, mpv_devices, dp_id, raw, option):
+    sensor = _sensor(setup_entities, _with_dp(mpv_devices, dp_id, raw), dp_id)
+    assert sensor._attr_native_value == option
+    assert sensor._attr_entity_category == "DIAGNOSTIC"
+    assert option in sensor._attr_options
+
+
+@pytest.mark.parametrize(("dp_id", "raw"), [("120", 2), ("121", 3), ("121", "x")])
+def test_pump_config_unknown_value(setup_entities, mpv_devices, dp_id, raw):
+    sensor = _sensor(setup_entities, _with_dp(mpv_devices, dp_id, raw), dp_id)
+    assert sensor._attr_native_value is None
+    assert sensor.extra_state_attributes["raw_value"] == raw
+
+
+def test_pump_config_options_and_translation(setup_entities, mpv_devices):
+    dps = _by_dp(setup_entities("sensor", mpv_devices)[0])
+    assert dps["120"]._attr_options == ["valve", "modbus"]
+    assert dps["121"]._attr_options == ["vfd", "fixed_speed", "di"]
+    assert dps["121"]._attr_translation_key == "sand_cylinder_pump_type"
+
+
+def test_new_sensors_absent_without_dp(setup_entities, mpv_devices):
+    mpv_devices[0]["dps"] = [
+        dp for dp in mpv_devices[0]["dps"] if dp["dpId"] not in NEW_SENSOR_DPS
+    ]
+    assert not NEW_SENSOR_DPS & set(_by_dp(setup_entities("sensor", mpv_devices)[0]))
+
+
+def test_new_sensors_read_only(setup_entities, mpv_devices):
+    for platform in ("number", "select", "switch"):
+        assert not NEW_SENSOR_DPS & set(
+            _by_dp(setup_entities(platform, mpv_devices)[0])
+        )
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    [
+        "heat_pump.json",
+        "water_pump.json",
+        "salt_machine.json",
+        "salt_machine_tt_pure.json",
+        "pool_surfer.json",
+        "inter_jet_lithium.json",
+    ],
+)
+def test_new_sensors_only_on_sand_cylinder(setup_entities, fixture):
+    for e in setup_entities("sensor", load_fixture(fixture))[0]:
+        name = getattr(e, "_attr_name", None) or ""
+        key = getattr(e, "_attr_translation_key", None) or ""
+        assert "Alarm Threshold" not in name
+        assert name != "Scheduled Backwash Time"
+        assert not key.startswith("sand_cylinder_pump_")

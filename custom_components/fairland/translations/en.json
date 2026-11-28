@@ -62,6 +62,23 @@
     }
   },
   "entity": {
+    "sensor": {
+      "sand_cylinder_pump_control_source": {
+        "name": "Pump Control Source",
+        "state": {
+          "valve": "Valve",
+          "modbus": "RS485 Modbus"
+        }
+      },
+      "sand_cylinder_pump_type": {
+        "name": "Pump Type",
+        "state": {
+          "vfd": "Variable frequency",
+          "fixed_speed": "Fixed speed",
+          "di": "DI variable speed"
+        }
+      }
+    },
     "select": {
       "water_pump_mode": {
         "name": "Mode",
