@@ -125,9 +125,10 @@ The integration creates a range of entities depending on the type of device disc
 
 ### For multiport valves (sand filters)
 
-* **Mode** (select) — e.g. Filter, Backwash, Rinse, Recirculate, Waste, Closed; selecting a mode drives the valve. **Pump Control**, **Pressure Unit** and **Temperature Detection** selects round it out
+* **Mode** (select) — e.g. Filter, Backwash, Rinse, Recirculate, Waste, Closed; selecting a mode drives the valve. **Pump Control**, **Pump Speed** (filtration, V1/V2/V3) and **Backwash Pump Speed** (V1/V2/V3, config; both packed in dp 124), **Pressure Unit** and **Temperature Detection** selects round it out
 * Setpoints (number): backwash trigger pressure, timed backwash interval, backwash duration, washing time ratio, low-temperature protection and VS-pump backwash speed
-* Sensors: water temperature, pressure, current valve position and the backwash/rinse countdowns
+* Sensors: water temperature, pressure, current valve position, scheduled backwash time (HH:MM) and the backwash/rinse countdowns
+* Diagnostic sensors (read-only): low/high pressure alarm thresholds, pump control source (valve or RS485 Modbus) and connected pump type (variable frequency, fixed speed, DI variable speed)
 
 ### For swim jets
 

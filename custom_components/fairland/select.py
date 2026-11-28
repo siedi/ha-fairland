@@ -20,6 +20,7 @@ import struct
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.util import slugify
 
@@ -209,6 +210,68 @@ INTER_JET_SELECT_TYPES: dict[str, dict[str, Any]] = {
 }
 
 
+# Multiport valve pump speeds (sandCylinder dp 124). The value packs the
+# filtration speed (1-3) into nibbles 0, 3 and 4 and the backwash speed
+# (1-3) into nibbles 1 and 2. Inferred from app changes on one unit:
+# filtration V1/V2/V3 = 70177/139810/209443 (backwash 2), backwash
+# V1/V2/V3 = 69905/70177/70449 (filtration 1).
+SAND_CYLINDER_PUMP_SPEED_DP_ID = "124"
+SAND_CYLINDER_PUMP_SPEED_OPTIONS: dict[int, str] = {1: "v1", 2: "v2", 3: "v3"}
+_PUMP_SPEED_MASK = 0xFF00F
+_BACKWASH_SPEED_MASK = 0x00FF0
+
+
+def _parse_int(raw: Any) -> int | None:
+    """Return raw as int, None if not int-parseable."""
+    if isinstance(raw, bool):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def decode_pump_speed(raw: Any) -> int | None:
+    """Return the speed (1-3) from a dp 124 value, None if inconsistent."""
+    value = _parse_int(raw)
+    if value is None or value < 0:
+        return None
+    nibbles = {(value >> shift) & 0xF for shift in (0, 12, 16)}
+    if len(nibbles) != 1:
+        return None
+    speed = nibbles.pop()
+    return speed if speed in SAND_CYLINDER_PUMP_SPEED_OPTIONS else None
+
+
+def encode_pump_speed(current: int, speed: int) -> int:
+    """Set the speed nibbles of a dp 124 value, keeping the other bits."""
+    return (current & ~_PUMP_SPEED_MASK) | speed | speed << 12 | speed << 16
+
+
+def decode_backwash_speed(raw: Any) -> int | None:
+    """Return the backwash speed (1-3) from a dp 124 value, None if inconsistent."""
+    value = _parse_int(raw)
+    if value is None or value < 0:
+        return None
+    low, high = (value >> 4) & 0xF, (value >> 8) & 0xF
+    if low != high or low not in SAND_CYLINDER_PUMP_SPEED_OPTIONS:
+        return None
+    return low
+
+
+def encode_backwash_speed(current: int, speed: int) -> int:
+    """Set the backwash nibbles of a dp 124 value, keeping the other bits."""
+    return (current & ~_BACKWASH_SPEED_MASK) | speed << 4 | speed << 8
+
+
+def _has_pump_speed(device_info: dict[str, Any]) -> bool:
+    """Return True when the device reports an int-parseable dp 124."""
+    for dp in device_info.get("dps", []):
+        if dp.get("dpId") == SAND_CYLINDER_PUMP_SPEED_DP_ID:
+            return _parse_int(dp.get("dpValue")) is not None
+    return False
+
+
 def _enum_int_keys(dp: dict[str, Any]) -> set[int]:
     """Return the set of integer enum keys advertised in a dp's dpProperty."""
     try:
@@ -332,6 +395,19 @@ async def async_setup_entry(
             if category == SALT_MACHINE_CATEGORY_CODE and has_vsp(device_info):
                 entities.append(
                     FairlandVspSpeedSelect(
+                        coordinator=entry.runtime_data.coordinator,
+                        device_info=device_info,
+                    )
+                )
+            if category == SAND_CYLINDER_CATEGORY_CODE and _has_pump_speed(device_info):
+                entities.append(
+                    FairlandSandCylinderPumpSpeedSelect(
+                        coordinator=entry.runtime_data.coordinator,
+                        device_info=device_info,
+                    )
+                )
+                entities.append(
+                    FairlandSandCylinderBackwashSpeedSelect(
                         coordinator=entry.runtime_data.coordinator,
                         device_info=device_info,
                     )
@@ -598,3 +674,129 @@ class FairlandVspSpeedSelect(FairlandVspEntity, SelectEntity):
             LOGGER.error("Refusing to set unknown VSP speed option: %r", option)
             return
         await self._async_write_vsp(speed=speed)
+
+
+class FairlandSandCylinderPumpSpeedSelect(FairlandEntity, SelectEntity):
+    """Filtration pump speed for multiport valves (sandCylinder dp 124)."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:speedometer"
+    _attr_translation_key = "sand_cylinder_pump_speed"
+    _attr_options = list(SAND_CYLINDER_PUMP_SPEED_OPTIONS.values())
+    _unique_suffix = "pump_speed"
+    _label = "Pump speed"
+
+    @staticmethod
+    def _decode(raw: Any) -> int | None:
+        return decode_pump_speed(raw)
+
+    @staticmethod
+    def _encode(current: int, speed: int) -> int:
+        return encode_pump_speed(current, speed)
+
+    def __init__(
+        self,
+        coordinator: FairlandDataUpdateCoordinator,
+        device_info: dict[str, Any],
+    ) -> None:
+        """Initialize the pump speed select."""
+        super().__init__(coordinator)
+
+        self._device_info = device_info
+        self._device_id = device_info["id"]
+        self._dp_id = SAND_CYLINDER_PUMP_SPEED_DP_ID
+        self._attr_unique_id = (
+            f"{DOMAIN}_{self._device_id}_select_{self._unique_suffix}"
+        )
+
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, self._device_id)},
+            name=device_info["deviceName"],
+            manufacturer="Fairland",
+            model=device_info.get("deviceName", "Unknown"),
+            sw_version=device_info.get("version", "Unknown"),
+        )
+
+    @property
+    def available(self) -> bool:
+        """Return if entity is available."""
+        return self.coordinator.last_update_success
+
+    def _raw(self) -> Any:
+        """Return the current dp 124 value, honoring pending writes."""
+        for dp in self._device_info.get("dps", []):
+            if dp.get("dpId") == self._dp_id:
+                return self._effective_shared_dp_value(
+                    self._device_id, self._dp_id, dp.get("dpValue")
+                )
+        return None
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the selected pump speed."""
+        speed = self._decode(self._raw())
+        return None if speed is None else SAND_CYLINDER_PUMP_SPEED_OPTIONS[speed]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the raw dp value."""
+        return {"raw_value": self._raw()}
+
+    async def async_select_option(self, option: str) -> None:
+        """Write a new pump speed, keeping the other nibbles."""
+        speed = next(
+            (i for i, o in SAND_CYLINDER_PUMP_SPEED_OPTIONS.items() if o == option),
+            None,
+        )
+        if speed is None:
+            msg = f"Unknown {self._label.lower()} option: {option!r}"
+            raise HomeAssistantError(msg)
+        async with self._shared_write_lock(self._device_id, self._dp_id):
+            current = _parse_int(self._raw())
+            if current is None or decode_pump_speed(current) is None:
+                msg = (
+                    f"{self._label} write refused: dp {self._dp_id} "
+                    "unreadable or undecodable"
+                )
+                raise HomeAssistantError(msg)
+            value = self._encode(current, speed)
+            client = self.coordinator.config_entry.runtime_data.client
+            try:
+                await client.set_device_status(self._device_id, self._dp_id, value)
+            except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
+                msg = f"Error setting {self._label.lower()}: {ex}"
+                raise HomeAssistantError(msg) from ex
+            self._note_shared_pending_write(self._device_id, self._dp_id, value)
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
+
+    async def async_added_to_hass(self) -> None:
+        """When entity is added to hass."""
+        self.async_on_remove(
+            self.coordinator.async_add_listener(self._handle_coordinator_update)
+        )
+
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        for device in self.coordinator.data:
+            if device["id"] == self._device_id:
+                self._device_info = device
+                self.async_write_ha_state()
+                break
+
+
+class FairlandSandCylinderBackwashSpeedSelect(FairlandSandCylinderPumpSpeedSelect):
+    """Backwash pump speed for multiport valves (dp 124 nibbles 1 and 2)."""
+
+    _attr_translation_key = "sand_cylinder_backwash_pump_speed"
+    _attr_entity_category = EntityCategory.CONFIG
+    _unique_suffix = "backwash_pump_speed"
+    _label = "Backwash pump speed"
+
+    @staticmethod
+    def _decode(raw: Any) -> int | None:
+        return decode_backwash_speed(raw)
+
+    @staticmethod
+    def _encode(current: int, speed: int) -> int:
+        return encode_backwash_speed(current, speed)

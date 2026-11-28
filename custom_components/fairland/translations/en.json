@@ -62,6 +62,23 @@
     }
   },
   "entity": {
+    "sensor": {
+      "sand_cylinder_pump_control_source": {
+        "name": "Pump Control Source",
+        "state": {
+          "valve": "Valve",
+          "modbus": "RS485 Modbus"
+        }
+      },
+      "sand_cylinder_pump_type": {
+        "name": "Pump Type",
+        "state": {
+          "vfd": "Variable frequency",
+          "fixed_speed": "Fixed speed",
+          "di": "DI variable speed"
+        }
+      }
+    },
     "select": {
       "water_pump_mode": {
         "name": "Mode",
@@ -122,6 +139,22 @@
           "none": "No action",
           "pump_on": "Turn pump on",
           "pump_off": "Turn pump off"
+        }
+      },
+      "sand_cylinder_pump_speed": {
+        "name": "Pump Speed",
+        "state": {
+          "v1": "V1",
+          "v2": "V2",
+          "v3": "V3"
+        }
+      },
+      "sand_cylinder_backwash_pump_speed": {
+        "name": "Backwash Pump Speed",
+        "state": {
+          "v1": "V1",
+          "v2": "V2",
+          "v3": "V3"
         }
       },
       "sand_cylinder_pressure_unit": {

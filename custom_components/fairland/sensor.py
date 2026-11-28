@@ -527,6 +527,24 @@ SAND_CYLINDER_SENSOR_TYPES = {
         "device_class": None,
         "state_class": SensorStateClass.MEASUREMENT,
     },
+    "103": {
+        "name": "Low Pressure Alarm Threshold",
+        "unit": "MPa",
+        "scale": 3,
+        "icon": "mdi:gauge-low",
+        "device_class": None,
+        "state_class": None,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "104": {
+        "name": "High Pressure Alarm Threshold",
+        "unit": "MPa",
+        "scale": 3,
+        "icon": "mdi:gauge-full",
+        "device_class": None,
+        "state_class": None,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
     "107": {
         "name": "Valve Position",
         "unit": None,
@@ -550,6 +568,35 @@ SAND_CYLINDER_SENSOR_TYPES = {
         "device_class": SensorDeviceClass.DURATION,
         "state_class": SensorStateClass.MEASUREMENT,
         "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    # Int HHMM (0..2359). dp 110 is the flow unit on water pumps, so this
+    # entry must stay in the sandCylinder map only.
+    "110": {
+        "name": "Scheduled Backwash Time",
+        "unit": None,
+        "icon": "mdi:clock-outline",
+        "device_class": None,
+        "state_class": None,
+        "hhmm": True,
+    },
+    # The dpProperty labels are Chinese, so these map by integer key.
+    "120": {
+        "translation_key": "sand_cylinder_pump_control_source",
+        "unit": None,
+        "icon": "mdi:swap-horizontal",
+        "device_class": SensorDeviceClass.ENUM,
+        "state_class": None,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "int_to_option": {0: "valve", 1: "modbus"},
+    },
+    "121": {
+        "translation_key": "sand_cylinder_pump_type",
+        "unit": None,
+        "icon": "mdi:pump",
+        "device_class": SensorDeviceClass.ENUM,
+        "state_class": None,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "int_to_option": {0: "vfd", 1: "fixed_speed", 2: "di"},
     },
 }
 
@@ -938,6 +985,32 @@ async def async_setup_entry(
     async_add_entities(entities, True)
 
 
+def _as_int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value)
+    return None
+
+
+def _format_hhmm(value: Any) -> str | None:
+    """Format an int HHMM (e.g. 830) as "08:30"; None if not a valid time."""
+    raw = _as_int(value)
+    if raw is None:
+        return None
+    hours, minutes = divmod(raw, 100)
+    if hours > 23 or minutes > 59:
+        return None
+    return f"{hours:02d}:{minutes:02d}"
+
+
+def _int_option(value: Any, options: dict[int, str]) -> str | None:
+    raw = _as_int(value)
+    return None if raw is None else options.get(raw)
+
+
 class FairlandLatestAlarmSensor(FairlandEntity, SensorEntity):
     """Most recent entry of a device's cloud alarm history (#102).
 
@@ -1031,9 +1104,15 @@ class FairlandSensor(FairlandEntity, SensorEntity):
         self._enum_map = sensor_config.get("enum_map")
         # Flow sensors take their unit from dp 110 (m³/h, L/min, ...).
         self._flow_unit = sensor_config.get("flow_unit", False)
+        self._hhmm = sensor_config.get("hhmm", False)
+        self._int_to_option = sensor_config.get("int_to_option")
+        self._raw_value: Any = None
 
         # Set attributes based on sensor_config
-        self._attr_name = sensor_config["name"]
+        if "translation_key" in sensor_config:
+            self._attr_translation_key = sensor_config["translation_key"]
+        else:
+            self._attr_name = sensor_config["name"]
         self._attr_unique_id = f"{DOMAIN}_{self._device_id}_{dp_id}"
         self._attr_native_unit_of_measurement = sensor_config.get("unit")
         self._attr_icon = sensor_config.get("icon")
@@ -1042,6 +1121,8 @@ class FairlandSensor(FairlandEntity, SensorEntity):
         self._attr_entity_category = sensor_config.get("entity_category")
         if "options" in sensor_config:
             self._attr_options = sensor_config["options"]
+        elif self._int_to_option is not None:
+            self._attr_options = list(self._int_to_option.values())
 
         # Device info
         self._attr_device_info = DeviceInfo(
@@ -1058,9 +1139,10 @@ class FairlandSensor(FairlandEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
-        return {
-            "dp_id": self._dp_id,
-        }
+        attrs: dict[str, Any] = {"dp_id": self._dp_id}
+        if self._raw_value is not None:
+            attrs["raw_value"] = self._raw_value
+        return attrs
 
     @property
     def available(self) -> bool:
@@ -1069,11 +1151,28 @@ class FairlandSensor(FairlandEntity, SensorEntity):
 
     def _present_value(self, value: Any) -> Any:
         """Map a raw dpValue to its presented value (enum label or scaled)."""
+        self._raw_value = None
         if value is None:
             return None
+        if self._hhmm or self._int_to_option is not None:
+            presented = (
+                _format_hhmm(value)
+                if self._hhmm
+                else _int_option(value, self._int_to_option)
+            )
+            if presented is None:
+                self._raw_value = value
+            return presented
         if self._enum_map is not None:
             return self._enum_map.get(str(value), value)
         if self._scale > 0:
+            if isinstance(value, str):
+                try:
+                    value = float(value)
+                except ValueError:
+                    return None
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
             return value / (10**self._scale)
         return value
 
