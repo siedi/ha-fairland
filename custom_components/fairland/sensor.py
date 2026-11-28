@@ -979,7 +979,7 @@ class FairlandLatestAlarmSensor(FairlandEntity, SensorEntity):
     @property
     def available(self) -> bool:
         """Unavailable while the alarm history can't be fetched."""
-        return self.coordinator.last_update_success and self._alarms() is not None
+        return super().available and self._alarms() is not None
 
     @property
     def native_value(self) -> str | None:
@@ -1061,11 +1061,6 @@ class FairlandSensor(FairlandEntity, SensorEntity):
         return {
             "dp_id": self._dp_id,
         }
-
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
 
     def _present_value(self, value: Any) -> Any:
         """Map a raw dpValue to its presented value (enum label or scaled)."""

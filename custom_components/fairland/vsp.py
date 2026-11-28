@@ -88,7 +88,7 @@ class FairlandVspEntity(FairlandEntity):
     @property
     def available(self) -> bool:
         """Return if entity is available."""
-        return self.coordinator.last_update_success and self._vsp() is not None
+        return super().available and self._vsp() is not None
 
     def _vsp(self) -> tuple[int, int] | None:
         """Return the current (toggle, speed), honoring pending writes."""

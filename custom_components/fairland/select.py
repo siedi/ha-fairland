@@ -372,11 +372,6 @@ class FairlandWaterPumpModeSelect(FairlandEntity, SelectEntity):
 
         self._update_state()
 
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
-
     def _update_state(self) -> None:
         """Update options and current option from device data."""
         if "dps" not in self._device_info:
@@ -481,11 +476,6 @@ class FairlandDpSelect(FairlandEntity, SelectEntity):
         )
 
         self._update_state()
-
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
 
     def _update_state(self) -> None:
         """Update options and current option from device data."""

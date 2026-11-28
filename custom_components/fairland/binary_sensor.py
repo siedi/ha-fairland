@@ -220,11 +220,6 @@ class FairlandBinarySensor(FairlandEntity, BinarySensorEntity):
         )
 
     @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
-
-    @property
     def is_on(self) -> bool | None:
         """Return whether the sensor is on (None if not yet reported)."""
         for device in self.coordinator.data:
@@ -274,11 +269,6 @@ class FairlandAlarmBinarySensor(FairlandEntity, BinarySensorEntity):
             model=device_info.get("deviceName", "Unknown"),
             sw_version=device_info.get("version", "Unknown"),
         )
-
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
 
     @property
     def is_on(self) -> bool | None:

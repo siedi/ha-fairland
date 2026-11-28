@@ -115,7 +115,7 @@ class FairlandAlarmEvent(FairlandEntity, EventEntity):
     @property
     def available(self) -> bool:
         """Unavailable while the alarm history can't be fetched."""
-        return self.coordinator.last_update_success and self._alarms() is not None
+        return super().available and self._alarms() is not None
 
     def _handle_coordinator_update(self) -> None:
         """Fire one event per new alarm record."""

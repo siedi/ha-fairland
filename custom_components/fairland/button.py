@@ -109,11 +109,6 @@ class FairlandSwimJetStartTimerButton(FairlandEntity, ButtonEntity):
             sw_version=device_info.get("version", "Unknown"),
         )
 
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
-
     async def async_press(self) -> None:
         """Start timer mode by writing <mode 0, status 8> to dp 20."""
         try:

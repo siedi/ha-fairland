@@ -495,11 +495,6 @@ class FairlandNumber(FairlandEntity, NumberEntity):
         # Initialize current value
         self._update_value()
 
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
-
     def _update_value(self):
         """Update value from device data."""
         if "dps" in self._device_info:
