@@ -44,6 +44,13 @@ POOL_SURFER_CATEGORY_CODE = "poolSurfer"
 # productCode lithiumjetx30p30, issue #94). NOT the same namespace as the
 # mains-powered poolSurfer SJ jets.
 INTER_JET_LITHIUM_CATEGORY_CODE = "interjetlithium"
+# Air-to-water heat pump for space heating/cooling and domestic hot water
+# (iGarden InverX7 series, e.g. iGXC11T, productCode airwaterhp2601, issue
+# #116). Not a pool heat pump: its own dpId namespace with ~1300 dps, most of
+# them installer parameters. The firmware reports -32700 for sensors that
+# aren't fitted (zone B, buffer tank, solar, ...).
+AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE = "airtowaterheatpump"
+AIR_TO_WATER_NOT_FITTED = -32700
 
 # Pool-pump flow values (dp 101/106/107/112) are reported in the unit the
 # user selects via dp 110, so flow entities derive their unit from it rather

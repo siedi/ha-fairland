@@ -26,6 +26,7 @@ from homeassistant.util import slugify
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
 from .const import (
+    AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE,
     DOMAIN,
     INTER_JET_LITHIUM_CATEGORY_CODE,
     LOGGER,
@@ -210,6 +211,24 @@ INTER_JET_SELECT_TYPES: dict[str, dict[str, Any]] = {
 }
 
 
+# Air-to-water heat pump (#116). The firmware's dpProperty labels are
+# Chinese, so options map by integer key. Labels follow the InverX7 user
+# manual (§5.1.3 operating mode, §5.1.5 power mode); dp 6410 value 2 is
+# 静音 "silent" (manual: Stil), although its en-US label says "Eco".
+AIR_TO_WATER_SELECT_TYPES: dict[str, dict[str, Any]] = {
+    "6400": {
+        "translation_key": "air_to_water_mode",
+        "icon": "mdi:sun-snowflake-variant",
+        "int_to_option": {1: "cool", 2: "heat", 3: "auto"},
+    },
+    "6410": {
+        "translation_key": "air_to_water_power_mode",
+        "icon": "mdi:speedometer",
+        "int_to_option": {0: "standard", 1: "turbo", 2: "silent", 3: "auto"},
+    },
+}
+
+
 def _enum_int_keys(dp: dict[str, Any]) -> set[int]:
     """Return the set of integer enum keys advertised in a dp's dpProperty."""
     try:
@@ -310,12 +329,14 @@ async def async_setup_entry(
             SAND_CYLINDER_CATEGORY_CODE,
             POOL_SURFER_CATEGORY_CODE,
             INTER_JET_LITHIUM_CATEGORY_CODE,
+            AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE,
         ):
             select_types = {
                 SALT_MACHINE_CATEGORY_CODE: SALT_MACHINE_SELECT_TYPES,
                 SAND_CYLINDER_CATEGORY_CODE: SAND_CYLINDER_SELECT_TYPES,
                 POOL_SURFER_CATEGORY_CODE: POOL_SURFER_SELECT_TYPES,
                 INTER_JET_LITHIUM_CATEGORY_CODE: INTER_JET_SELECT_TYPES,
+                AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE: AIR_TO_WATER_SELECT_TYPES,
             }[category]
             dp_ids = {dp.get("dpId") for dp in device_info["dps"]}
             for dp_id, config in select_types.items():

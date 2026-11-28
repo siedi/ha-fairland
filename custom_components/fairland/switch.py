@@ -12,6 +12,7 @@ from homeassistant.helpers.entity import DeviceInfo
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
 from .const import (
+    AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE,
     DOMAIN,
     HEAT_PUMP_CATEGORY_CODE,
     LOGGER,
@@ -69,7 +70,39 @@ POOL_SURFER_SWITCH_TYPES: dict[str, dict[str, Any]] = {
     },
 }
 
+# Air-to-water heat pump (#116): the controller's main-screen on/off buttons,
+# one per zone plus hot water (InverX7 manual §5.1.1). There is no single
+# unit power dp that reads back (dp 2 "Unit start" is write-only). The dps
+# are 0/1 enums, so they write integers. Zone B (dp 20) is left out until a
+# two-zone install shows up. dp 45-67 look like switches too, but they are
+# the installer's relay-debugging outputs and are deliberately not exposed.
+AIR_TO_WATER_SWITCH_TYPES: dict[str, dict[str, Any]] = {
+    "19": {
+        "name": "Zone A",
+        "icon": "mdi:radiator",
+        "enum_on_value": 1,
+        "enum_off_value": 0,
+        "require_value": True,
+    },
+    "21": {
+        "name": "Hot Water",
+        "icon": "mdi:water-boiler",
+        "enum_on_value": 1,
+        "enum_off_value": 0,
+        "require_value": True,
+    },
+    # Forced hot-water heating (manual §5.9.4).
+    "23": {
+        "name": "Force Hot Water",
+        "icon": "mdi:water-boiler-alert",
+        "enum_on_value": 1,
+        "enum_off_value": 0,
+        "require_value": True,
+    },
+}
+
 CATEGORY_SWITCH_TYPES = {
+    AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE: AIR_TO_WATER_SWITCH_TYPES,
     HEAT_PUMP_CATEGORY_CODE: HEAT_PUMP_SWITCH_TYPES,
     WATER_PUMP_CATEGORY_CODE: WATER_PUMP_SWITCH_TYPES,
     SALT_MACHINE_CATEGORY_CODE: SALT_MACHINE_SWITCH_TYPES,

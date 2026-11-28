@@ -29,13 +29,14 @@ Requires Home Assistant **2025.8.0** or newer.
 * Fairland inverter salt chlorinators (i-Salt and OEM rebrands) on the iGarden platform
 * Multiport valve / sand-filter controllers on the iGarden platform
 * iGarden Swim Jet counter-current swimming machines, including the battery-powered X-series (X35-P30 … X20-P10)
+* iGarden InverX7 air-to-water heat pumps for space heating, cooling and hot water (e.g. iGXC11T), new and not yet verified on a device (see #116)
 * OEM-rebadged variants of the above — Madimack pool pumps (e.g. Inverflow Plus 1.5hp) are Fairland OEM rebrands and run on the same iGarden cloud, so they are supported as well
 
 ## Features
 
 * Monitor operational parameters of your Fairland device
 * Control settings directly from Home Assistant
-* Support for multiple Fairland device types — heat pumps, pool pumps, salt chlorinators, multiport valves and swim jets
+* Support for multiple Fairland device types — heat pumps, pool pumps, salt chlorinators, multiport valves, swim jets and air-to-water heat pumps
 * Direct cloud API connection to Fairland (not using Tuya)
 * Alarms for every device: an **Alarm** problem sensor that is on while the device reports an active alarm, an **Alarm** event that fires once for every new alarm (use it for notifications, see [Alarm notifications](#alarm-notifications)), and a **Latest Alarm** sensor with the code of the most recent alarm from the cloud alarm history (e.g. `E3`), its description, cause and remedy, and the last few alarms as attributes (see [Alarm dashboard card](#alarm-dashboard-card)). Many alarms clear within seconds, so they are missed by the Alarm problem sensor but still show up in the event and in Latest Alarm
 
@@ -142,6 +143,14 @@ The integration creates a range of entities depending on the type of device disc
 * **Timer Settings** (number) — session runtime in 15-minute steps, matching the hardware timer button
 * **Charging** (binary sensor)
 * Sensors: battery level, actual speed, model, and diagnostic battery/driver telemetry (cell temperature, battery voltage/current, cycle count, driver temperature, bus voltage/current, boot counters)
+
+### For air-to-water heat pumps (InverX7)
+
+* **Zone A**, **Hot Water** and **Force Hot Water** (switches), the on/off buttons of the controller's main screen
+* **Mode** (select) — cool, heat or auto; **Power Mode** (select) — standard, turbo, silent or auto
+* **Heating Setpoint**, **Cooling Setpoint** and **Hot Water Setpoint** (numbers), limited to the range the installer set on the unit
+* Sensors: zone A, hot water, room and outdoor temperature, water inlet/outlet temperature, water flow, operating status, current mode and power, plus diagnostic input power and output per mode, compressor speed and running time
+* Only zone A is supported for now, and only water-temperature control. Sensors the unit doesn't have fitted are left out. Control from Home Assistant has not been confirmed on a real unit yet (see #116)
 
 ## Alarm notifications
 
