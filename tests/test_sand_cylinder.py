@@ -18,7 +18,10 @@ def mpv_devices() -> list[dict]:
 
 
 def _by_dp(entities: list) -> dict:
-    return {e._dp_id: e for e in entities}
+    by_dp: dict = {}
+    for e in entities:
+        by_dp.setdefault(e._dp_id, e)
+    return by_dp
 
 
 # --------------------------------------------------------------------------
@@ -251,6 +254,122 @@ def test_pump_speed_undecodable_refuses_write(setup_entities, mpv_devices, raw):
     with pytest.raises(HomeAssistantError):
         asyncio.run(_speed(entities).async_select_option("v2"))
     assert client.calls == []
+
+
+# --------------------------------------------------------------------------
+# Backwash pump speed (dp 124 nibbles 1 and 2)
+# --------------------------------------------------------------------------
+def _backwash(entities: list):
+    return next(
+        e
+        for e in entities
+        if str(e._attr_unique_id).endswith("_select_backwash_pump_speed")
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw", "option"),
+    [(70177, "v2"), (70449, "v3"), (69905, "v1"), ("70449", "v3")],
+)
+def test_backwash_speed_decodes(setup_entities, mpv_devices, raw, option):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, raw))
+    assert _backwash(entities).current_option == option
+
+
+@pytest.mark.parametrize("raw", [0x11321, 0x11001, 0x11441, 0])
+def test_backwash_speed_inconsistent_is_unknown(setup_entities, mpv_devices, raw):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, raw))
+    select = _backwash(entities)
+    assert select.current_option is None
+    assert select.extra_state_attributes == {"raw_value": raw}
+
+
+def test_backwash_speed_metadata(setup_entities, mpv_devices):
+    select = _backwash(setup_entities("select", mpv_devices)[0])
+    assert select._attr_unique_id == (
+        f"fairland_{mpv_devices[0]['id']}_select_backwash_pump_speed"
+    )
+    assert select._attr_options == ["v1", "v2", "v3"]
+    assert select._attr_translation_key == "sand_cylinder_backwash_pump_speed"
+    assert select._attr_entity_category == "CONFIG"
+    assert select._dp_id == "124"
+
+
+@pytest.mark.parametrize(
+    ("raw", "option", "expected"),
+    [
+        (70177, "v3", 70449),
+        (70177, "v1", 69905),
+        (70449, "v2", 70177),
+        (0x7FF11221, "v3", 0x7FF11331),
+    ],
+)
+def test_backwash_speed_write(setup_entities, mpv_devices, raw, option, expected):
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, raw))
+    select = _backwash(entities)
+    asyncio.run(select.async_select_option(option))
+    assert client.calls == [(mpv_devices[0]["id"], "124", expected)]
+    assert select.current_option == option
+
+
+@pytest.mark.parametrize("raw", [None, 0x12221, 0, 0x44444])
+def test_backwash_speed_refuses_write(setup_entities, mpv_devices, raw):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 70177))
+    select = _backwash(entities)
+    _with_dp124([select._device_info], raw)
+    with pytest.raises(HomeAssistantError):
+        asyncio.run(select.async_select_option("v1"))
+    assert client.calls == []
+
+
+def test_backwash_speed_invalid_option_not_written(setup_entities, mpv_devices):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entities, client = setup_entities("select", mpv_devices)
+    with pytest.raises(HomeAssistantError):
+        asyncio.run(_backwash(entities).async_select_option("v4"))
+    assert client.calls == []
+
+
+def test_backwash_write_from_inconsistent_backwash_nibbles(setup_entities, mpv_devices):
+    # Filtration layout decodes, so the backwash nibbles can be repaired.
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 0x11321))
+    asyncio.run(_backwash(entities).async_select_option("v2"))
+    assert client.calls == [(mpv_devices[0]["id"], "124", 0x11221)]
+
+
+def test_filtration_then_backwash_share_pending(setup_entities, mpv_devices):
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 70177))
+    asyncio.run(_speed(entities).async_select_option("v3"))
+    asyncio.run(_backwash(entities).async_select_option("v1"))
+    dev = mpv_devices[0]["id"]
+    # 0x11221 -> 0x33223 -> 0x33113
+    assert client.calls == [(dev, "124", 209443), (dev, "124", 209171)]
+    assert _speed(entities).current_option == "v3"
+    assert _backwash(entities).current_option == "v1"
+
+
+def test_backwash_then_filtration_share_pending(setup_entities, mpv_devices):
+    entities, client = setup_entities("select", _with_dp124(mpv_devices, 70177))
+    asyncio.run(_backwash(entities).async_select_option("v1"))
+    asyncio.run(_speed(entities).async_select_option("v3"))
+    dev = mpv_devices[0]["id"]
+    # 0x11221 -> 0x11111 -> 0x33113
+    assert client.calls == [(dev, "124", 69905), (dev, "124", 209171)]
+    assert _speed(entities).current_option == "v3"
+    assert _backwash(entities).current_option == "v1"
+
+
+def test_backwash_not_created_when_dp124_not_int(setup_entities, mpv_devices):
+    entities, _ = setup_entities("select", _with_dp124(mpv_devices, "garbage"))
+    assert not any("backwash_pump_speed" in str(e._attr_unique_id) for e in entities)
+
+
+def test_backwash_created_with_dp124(setup_entities, mpv_devices):
+    entities, _ = setup_entities("select", mpv_devices)
+    assert sum(e._dp_id == "124" for e in entities) == 2
 
 
 # --------------------------------------------------------------------------
