@@ -10,7 +10,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTRIBUTION
-from .coordinator import FairlandDataUpdateCoordinator
+from .coordinator import FairlandDataUpdateCoordinator, device_online
 
 # The cloud confirms a write back into the readable dp state only after the
 # device has reported in via MQTT — measured 2-4 s on a real heat pump.
@@ -46,6 +46,21 @@ class FairlandEntity(CoordinatorEntity[FairlandDataUpdateCoordinator]):
                 ),
             },
         )
+
+    @property
+    def available(self) -> bool:
+        """Unavailable when the poll failed or the cloud flags the device offline.
+
+        The cloud keeps serving an offline device's last values, so without
+        this check its entities would show stale data indefinitely (#105).
+        """
+        if not super().available:
+            return False
+        device_id = getattr(self, "_device_id", None)
+        for device in self.coordinator.data or []:
+            if device.get("id") == device_id:
+                return device_online(device)
+        return False
 
     async def async_will_remove_from_hass(self) -> None:
         """Cancel any scheduled post-write refresh."""

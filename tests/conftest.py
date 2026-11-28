@@ -65,6 +65,10 @@ class _CoordinatorEntity:
     def __class_getitem__(cls, item):  # CoordinatorEntity[Coordinator]
         return cls
 
+    @property
+    def available(self) -> bool:  # as in HA: follows the last poll
+        return self.coordinator.last_update_success
+
     def async_on_remove(self, *args, **kwargs) -> None:
         pass
 

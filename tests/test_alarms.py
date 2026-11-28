@@ -223,6 +223,7 @@ def _run_coordinator(client):
 
     _Entry.runtime_data.client = client
     coordinator.config_entry = _Entry
+    coordinator.offline_device_ids = set()
     return asyncio.run(coordinator._async_update_data())
 
 

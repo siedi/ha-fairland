@@ -41,3 +41,9 @@ rules:
   action-exceptions:
     status: done
     comment: Failed writes raise HomeAssistantError, invalid options ServiceValidationError (#120).
+  entity-unavailable:
+    status: done
+    comment: Entities are unavailable when the poll fails or the cloud flags their device offline (deviceStatus 0, #105).
+  log-when-unavailable:
+    status: done
+    comment: The coordinator logs poll failures once; a device going offline and coming back is logged once each at info.

@@ -238,11 +238,6 @@ class FairlandSwitch(FairlandEntity, SwitchEntity):
         """Return true if the switch is on."""
         return self._is_on
 
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
-
     async def async_added_to_hass(self) -> None:
         """When entity is added to hass."""
         self.async_on_remove(
@@ -329,11 +324,6 @@ class FairlandSwimJetPauseSwitch(FairlandEntity, SwitchEntity):
             model=device_info.get("deviceName", "Unknown"),
             sw_version=device_info.get("version", "Unknown"),
         )
-
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
 
     def _read_int(self, dp_id: str) -> int | None:
         """Return a dp's current integer value, honoring pending writes."""
