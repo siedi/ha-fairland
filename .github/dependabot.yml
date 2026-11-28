@@ -32,6 +32,11 @@ updates:
       # pinned homeassistant) breaks with pycares >= 5 (Channel.getaddrinfo
       # signature changed). Don't let Dependabot raise the ceiling.
       - dependency-name: "pycares"
+      # pytest-homeassistant-custom-component pins a specific homeassistant
+      # release (0.13.299 = 2025.12.1, matching requirements.txt); newer
+      # versions pull a newer HA and need Python 3.14. Bump it together with
+      # homeassistant, not on its own.
+      - dependency-name: "pytest-homeassistant-custom-component"
     groups:
       pip-dependencies:
         patterns:
