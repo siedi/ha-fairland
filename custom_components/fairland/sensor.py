@@ -23,6 +23,8 @@ from homeassistant.const import (
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 
 from .const import (
+    AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE,
+    AIR_TO_WATER_NOT_FITTED,
     DOMAIN,
     HEAT_PUMP_CATEGORY_CODE,
     INTER_JET_LITHIUM_CATEGORY_CODE,
@@ -834,6 +836,177 @@ INTER_JET_SENSOR_TYPES = {
 }
 
 
+# Air-to-water heat pump (iGarden InverX7, airtowaterheatpump, issue #116).
+# Of its ~1300 dps only what the controller's main screen and zone overview
+# show (InverX7 user manual §5.1/§5.12) is exposed: zone A / hot-water / room
+# / outdoor temperatures, water in/out, flow, run state and power. The
+# firmware's own en-US names are partly raw identifiers ("RunStatues",
+# "TWin HP inlet water temp."), so names are cleaned up here, and the enum
+# labels in dpProperty are Chinese, so `enum_labels` supplies English ones
+# (taken from the firmware's dpPropertyNameLanguage en-US). Sensors that read
+# AIR_TO_WATER_NOT_FITTED (-32700) at setup are not fitted on that install
+# and are skipped. dp 820-825 (energy per hour of the current day, per the
+# manual's main-screen bar chart) are not exposed: whether they hold the
+# running or the last full hour is unknown, and neither works as an energy-
+# dashboard meter.
+AIR_TO_WATER_SENSOR_TYPES = {
+    "826": {
+        "name": "Zone A Temperature",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "828": {
+        "name": "Hot Water Temperature",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:water-boiler",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "3350": {
+        "name": "Outdoor Temperature",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "3348": {
+        "name": "Room Temperature",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:home-thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "3376": {
+        "name": "Water Inlet Temperature",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:thermometer-water",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "3357": {
+        "name": "Water Outlet Temperature",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:thermometer-water",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "1353": {
+        "name": "Water Flow",
+        "unit": "m³/h",
+        "icon": "mdi:waves-arrow-right",
+        "device_class": SensorDeviceClass.VOLUME_FLOW_RATE,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    "793": {
+        "name": "Operating Status",
+        "unit": None,
+        "icon": "mdi:state-machine",
+        "device_class": SensorDeviceClass.ENUM,
+        "state_class": None,
+        "is_enum": True,
+        "enum_labels": {
+            "0": "Standby",
+            "1": "Starting",
+            "2": "Running",
+            "3": "Stopping",
+            "4": "Alarm",
+        },
+    },
+    # 0 and 3 are both 备用 ("standby/reserved") in the firmware; the labels
+    # must stay distinct for an enum sensor.
+    "771": {
+        "name": "Current Mode",
+        "unit": None,
+        "icon": "mdi:sun-snowflake-variant",
+        "device_class": SensorDeviceClass.ENUM,
+        "state_class": None,
+        "is_enum": True,
+        "enum_labels": {
+            "0": "Standby",
+            "1": "Cooling",
+            "2": "Heating",
+            "3": "Reserved",
+            "4": "Hot Water",
+        },
+    },
+    "3377": {
+        "name": "Power",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:flash",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+    },
+    # Electrical input and thermal output per operating mode (for COP).
+    "3368": {
+        "name": "Heating Input Power",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:flash",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "3371": {
+        "name": "Heating Output",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:heat-wave",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "3367": {
+        "name": "Cooling Input Power",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:flash",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "3370": {
+        "name": "Cooling Output",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:snowflake",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "3369": {
+        "name": "Hot Water Input Power",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:flash",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "3372": {
+        "name": "Hot Water Output",
+        "unit": UnitOfPower.KILO_WATT,
+        "icon": "mdi:water-boiler",
+        "device_class": SensorDeviceClass.POWER,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    # Compressor speed in revolutions per second (firmware unit "rps").
+    "1034": {
+        "name": "Compressor Speed",
+        "unit": "rps",
+        "icon": "mdi:speedometer",
+        "device_class": None,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+    "1025": {
+        "name": "Compressor Running Time",
+        "unit": UnitOfTime.HOURS,
+        "icon": "mdi:timer-outline",
+        "device_class": SensorDeviceClass.DURATION,
+        "state_class": SensorStateClass.TOTAL_INCREASING,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+    },
+}
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: FairlandConfigEntry,
@@ -862,10 +1035,17 @@ async def async_setup_entry(
             sensor_types = POOL_SURFER_SENSOR_TYPES
         elif category == INTER_JET_LITHIUM_CATEGORY_CODE:
             sensor_types = INTER_JET_SENSOR_TYPES
+        elif category == AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE:
+            sensor_types = AIR_TO_WATER_SENSOR_TYPES
         else:
             continue
 
         dp_map = {item["dpId"]: item for item in device_info["dps"]}
+        not_fitted = (
+            AIR_TO_WATER_NOT_FITTED
+            if category == AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE
+            else None
+        )
 
         # Für jeden Sensortyp prüfen, ob er verfügbar ist
         for dp_id, sensor_config in sensor_types.items():
@@ -880,6 +1060,11 @@ async def async_setup_entry(
             ):
                 LOGGER.debug("Skipping dp %s: firmware does not populate it", dp_id)
                 continue
+            if not_fitted is not None:
+                if dp_map[dp_id].get("dpValue") == not_fitted:
+                    LOGGER.debug("Skipping dp %s: sensor not fitted", dp_id)
+                    continue
+                sensor_config = {**sensor_config, "not_fitted_value": not_fitted}
 
             # scale aus dpProperty übernehmen, falls vorhanden.
             # Firmware liefert Temperaturen teils als Integer × 10 (scale=1).
@@ -900,8 +1085,10 @@ async def async_setup_entry(
                         sensor_config["unit"] = DP_PROPERTY_TIME_UNITS[prop["unit"]]
                     # Enum-Sensoren: die Firmware liefert die Wert→Label-Map
                     # direkt in dpProperty (z.B. {"0": "WAIT", "1": "GOOD"}).
+                    # `enum_labels` replaces them where the firmware labels
+                    # are localized (airtowaterheatpump: Chinese).
                     if sensor_config.get("is_enum"):
-                        enum_map = {
+                        enum_map = sensor_config.get("enum_labels") or {
                             str(k): str(v)
                             for k, v in prop.items()
                             if str(k).lstrip("-").isdigit()
@@ -1029,6 +1216,9 @@ class FairlandSensor(FairlandEntity, SensorEntity):
         # Enum sensors map the raw integer value to a firmware label
         # ({"0": "WAIT", ...}); when set, scaling is skipped.
         self._enum_map = sensor_config.get("enum_map")
+        # Placeholder the firmware reports for a sensor that isn't fitted
+        # (airtowaterheatpump: -32700); shown as unknown, not as -3270 °C.
+        self._not_fitted = sensor_config.get("not_fitted_value")
         # Flow sensors take their unit from dp 110 (m³/h, L/min, ...).
         self._flow_unit = sensor_config.get("flow_unit", False)
 
@@ -1064,7 +1254,9 @@ class FairlandSensor(FairlandEntity, SensorEntity):
 
     def _present_value(self, value: Any) -> Any:
         """Map a raw dpValue to its presented value (enum label or scaled)."""
-        if value is None:
+        if value is None or (
+            self._not_fitted is not None and value == self._not_fitted
+        ):
             return None
         if self._enum_map is not None:
             return self._enum_map.get(str(value), value)

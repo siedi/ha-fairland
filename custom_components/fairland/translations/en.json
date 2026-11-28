@@ -164,6 +164,23 @@
           "pe_turbo": "PE (Turbo, 5 min)",
           "pf_surf": "PF (Surf)"
         }
+      },
+      "air_to_water_mode": {
+        "name": "Mode",
+        "state": {
+          "cool": "Cool",
+          "heat": "Heat",
+          "auto": "Auto"
+        }
+      },
+      "air_to_water_power_mode": {
+        "name": "Power Mode",
+        "state": {
+          "standard": "Standard",
+          "turbo": "Turbo",
+          "silent": "Silent",
+          "auto": "Auto"
+        }
       }
     }
   }

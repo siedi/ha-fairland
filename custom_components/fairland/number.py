@@ -21,6 +21,7 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
 from .const import (
+    AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE,
     DOMAIN,
     HEAT_PUMP_CATEGORY_CODE,
     INTER_JET_LITHIUM_CATEGORY_CODE,
@@ -347,6 +348,53 @@ INTER_JET_NUMBER_TYPES = {
 }
 
 
+# Air-to-water heat pump (#116) water setpoints. The dpProperty ranges are
+# far wider than the unit accepts (hot water 0-100 °C); the real limits are
+# set by the installer and reported in their own read-only dps, which
+# `min_dp`/`max_dp` read at setup. This unit regulates zone A on water
+# temperature (installer dp 6498 ZONE_CTRL = 0 "1 ZONE.TW"), so the room
+# setpoints (6404/6405) are not exposed: they only act with a room
+# thermostat configured. Zone B (6406/6408) waits for a two-zone install.
+AIR_TO_WATER_NUMBER_TYPES = {
+    "6402": {
+        "name": "Heating Setpoint",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:thermometer-chevron-up",
+        "device_class": NumberDeviceClass.TEMPERATURE,
+        "min": 0,
+        "max": 105,
+        "step": 1,
+        "min_dp": "803",
+        "max_dp": "802",
+        "mode": NumberMode.BOX,
+    },
+    "6401": {
+        "name": "Cooling Setpoint",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:thermometer-chevron-down",
+        "device_class": NumberDeviceClass.TEMPERATURE,
+        "min": -15,
+        "max": 35,
+        "step": 1,
+        "min_dp": "801",
+        "max_dp": "800",
+        "mode": NumberMode.BOX,
+    },
+    "6403": {
+        "name": "Hot Water Setpoint",
+        "unit": UnitOfTemperature.CELSIUS,
+        "icon": "mdi:water-boiler",
+        "device_class": NumberDeviceClass.TEMPERATURE,
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "min_dp": "799",
+        "max_dp": "798",
+        "mode": NumberMode.BOX,
+    },
+}
+
+
 # Firmware-reported time units (dpProperty "unit") we trust to override a
 # default time unit: the backwash duration comes in seconds on some pumps
 # (e.g. InverFlow(L), issue #77) and minutes on others.
@@ -381,6 +429,8 @@ async def async_setup_entry(
             number_types = POOL_SURFER_NUMBER_TYPES
         elif category == INTER_JET_LITHIUM_CATEGORY_CODE:
             number_types = INTER_JET_NUMBER_TYPES
+        elif category == AIR_TO_WATER_HEAT_PUMP_CATEGORY_CODE:
+            number_types = AIR_TO_WATER_NUMBER_TYPES
         else:
             continue
 
@@ -433,6 +483,18 @@ async def async_setup_entry(
                         "Failed to parse dpProperty for number entity: %s",
                         ex,
                     )
+
+            # Installer-set limits reported in other dps take precedence over
+            # the (wider) dpProperty range (airtowaterheatpump, #116).
+            for bound in ("min", "max"):
+                limit_dp = dp_map.get(config.get(f"{bound}_dp"))
+                if limit_dp is None:
+                    continue
+                try:
+                    limit = float(limit_dp["dpValue"])
+                except (TypeError, ValueError):
+                    continue
+                config = {**config, bound: limit}
 
             entities.append(
                 FairlandNumber(

@@ -1,0 +1,296 @@
+{
+  "id": "1000000000000000116",
+  "deviceName": "Test Air-to-Water Heat Pump",
+  "categoryCode": "airtowaterheatpump",
+  "version": null,
+  "deviceStatus": 1,
+  "dps": [
+    {
+      "dpId": "2",
+      "dpValue": null,
+      "dpProperty": "{\"0\": \"关闭\", \"1\": \"开启\"}",
+      "dpMode": "wo",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "19",
+      "dpValue": 1,
+      "dpProperty": "{\"0\": \"关闭\", \"1\": \"开启\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "20",
+      "dpValue": null,
+      "dpProperty": "{\"0\": \"关闭\", \"1\": \"开启\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "21",
+      "dpValue": 1,
+      "dpProperty": "{\"0\": \"关闭\", \"1\": \"开启\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "23",
+      "dpValue": 0,
+      "dpProperty": "{\"0\": \"关闭\", \"1\": \"开启\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "60",
+      "dpValue": 1,
+      "dpProperty": "{\"0\": \"关闭\", \"1\": \"开启\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "771",
+      "dpValue": 2,
+      "dpProperty": "{\"0\": \"备用\", \"1\": \"制冷\", \"2\": \"制热\", \"3\": \"备用\", \"4\": \"热水\"}",
+      "dpMode": "ro",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "793",
+      "dpValue": 2,
+      "dpProperty": "{\"0\": \"机组待机态\", \"1\": \"机组正在启动中\", \"2\": \"机组运行态\", \"3\": \"机组正在停机中\", \"4\": \"机组严重报警态\"}",
+      "dpMode": "ro",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "798",
+      "dpValue": 75,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "799",
+      "dpValue": 28,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "800",
+      "dpValue": 21,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "801",
+      "dpValue": 1,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "802",
+      "dpValue": 80,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "803",
+      "dpValue": 33,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "826",
+      "dpValue": 371,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "828",
+      "dpValue": 593,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "829",
+      "dpValue": 0,
+      "dpProperty": "{\"0\": \"禁用\", \"1\": \"使用\"}",
+      "dpMode": "ro",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "1024",
+      "dpValue": 409,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"h\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "1025",
+      "dpValue": 136,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"h\", \"scale\": 0}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "1034",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"rps\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "1353",
+      "dpValue": 1206,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"m³/h\", \"scale\": 3}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3348",
+      "dpValue": 223,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3350",
+      "dpValue": 44,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3353",
+      "dpValue": -32700,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3357",
+      "dpValue": 371,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3367",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"kW\", \"scale\": 2}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3368",
+      "dpValue": 10,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"kW\", \"scale\": 2}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3369",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"kW\", \"scale\": 2}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3370",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"kW\", \"scale\": 2}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3371",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"kW\", \"scale\": 2}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3372",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"kW\", \"scale\": 2}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3376",
+      "dpValue": 366,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "3377",
+      "dpValue": 0,
+      "dpProperty": "{\"max\": 2147483647, \"min\": -2147483647, \"init\": 0, \"step\": 1, \"unit\": \"KW\", \"scale\": 1}",
+      "dpMode": "ro",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6400",
+      "dpValue": 2,
+      "dpProperty": "{\"1\": \"制冷\", \"2\": \"制热\", \"3\": \"自动\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    },
+    {
+      "dpId": "6401",
+      "dpValue": 7,
+      "dpProperty": "{\"max\": 35, \"min\": -15, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "rw",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6402",
+      "dpValue": 45,
+      "dpProperty": "{\"max\": 105, \"min\": 0, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "rw",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6403",
+      "dpValue": 60,
+      "dpProperty": "{\"max\": 100, \"min\": 0, \"init\": 0, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "rw",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6404",
+      "dpValue": 26,
+      "dpProperty": "{\"max\": 30, \"min\": 16, \"init\": 16, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "rw",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6405",
+      "dpValue": 20,
+      "dpProperty": "{\"max\": 30, \"min\": 16, \"init\": 16, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "rw",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6406",
+      "dpValue": null,
+      "dpProperty": "{\"max\": 35, \"min\": 1, \"init\": 1, \"step\": 1, \"unit\": \"℃\", \"scale\": 0}",
+      "dpMode": "rw",
+      "dpType": "value"
+    },
+    {
+      "dpId": "6410",
+      "dpValue": 2,
+      "dpProperty": "{\"0\": \"标准\", \"1\": \"强劲\", \"2\": \"静音\", \"3\": \"自动\"}",
+      "dpMode": "rw",
+      "dpType": "enum"
+    }
+  ]
+}
