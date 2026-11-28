@@ -358,3 +358,23 @@ def test_new_sensors_only_on_sand_cylinder(setup_entities, fixture):
         assert "Alarm Threshold" not in name
         assert name != "Scheduled Backwash Time"
         assert not key.startswith("sand_cylinder_pump_")
+
+
+@pytest.mark.parametrize("dp_id", ["103", "104"])
+def test_alarm_threshold_default_scale(setup_entities, mpv_devices, dp_id):
+    for dp in mpv_devices[0]["dps"]:
+        if dp["dpId"] == dp_id:
+            dp.pop("dpProperty")
+            dp["dpValue"] = 50
+    assert _sensor(setup_entities, mpv_devices, dp_id)._attr_native_value == (
+        pytest.approx(0.05)
+    )
+
+
+@pytest.mark.parametrize(("raw", "value"), [("250", 0.25), ("garbage", None)])
+def test_alarm_threshold_string_value(setup_entities, mpv_devices, raw, value):
+    sensor = _sensor(setup_entities, _with_dp(mpv_devices, "104", raw), "104")
+    if value is None:
+        assert sensor._attr_native_value is None
+    else:
+        assert sensor._attr_native_value == pytest.approx(value)

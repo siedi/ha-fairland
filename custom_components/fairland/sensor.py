@@ -530,6 +530,7 @@ SAND_CYLINDER_SENSOR_TYPES = {
     "103": {
         "name": "Low Pressure Alarm Threshold",
         "unit": "MPa",
+        "scale": 3,
         "icon": "mdi:gauge-low",
         "device_class": None,
         "state_class": None,
@@ -538,6 +539,7 @@ SAND_CYLINDER_SENSOR_TYPES = {
     "104": {
         "name": "High Pressure Alarm Threshold",
         "unit": "MPa",
+        "scale": 3,
         "icon": "mdi:gauge-full",
         "device_class": None,
         "state_class": None,
@@ -579,7 +581,6 @@ SAND_CYLINDER_SENSOR_TYPES = {
     },
     # The dpProperty labels are Chinese, so these map by integer key.
     "120": {
-        "name": "Pump Control Source",
         "translation_key": "sand_cylinder_pump_control_source",
         "unit": None,
         "icon": "mdi:swap-horizontal",
@@ -589,7 +590,6 @@ SAND_CYLINDER_SENSOR_TYPES = {
         "int_to_option": {0: "valve", 1: "modbus"},
     },
     "121": {
-        "name": "Pump Type",
         "translation_key": "sand_cylinder_pump_type",
         "unit": None,
         "icon": "mdi:pump",
@@ -1166,6 +1166,13 @@ class FairlandSensor(FairlandEntity, SensorEntity):
         if self._enum_map is not None:
             return self._enum_map.get(str(value), value)
         if self._scale > 0:
+            if isinstance(value, str):
+                try:
+                    value = float(value)
+                except ValueError:
+                    return None
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
             return value / (10**self._scale)
         return value
 
