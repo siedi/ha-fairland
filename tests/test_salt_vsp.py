@@ -84,8 +84,11 @@ def test_select_speed_keeps_toggle(setup_entities, tt_pure_devices):
 
 
 def test_select_unknown_option_not_written(setup_entities, tt_pure_devices):
+    from homeassistant.exceptions import ServiceValidationError
+
     entities, client = setup_entities("select", tt_pure_devices)
-    asyncio.run(_vsp(entities).async_select_option("sp9"))
+    with pytest.raises(ServiceValidationError):
+        asyncio.run(_vsp(entities).async_select_option("sp9"))
     assert client.calls == []
 
 

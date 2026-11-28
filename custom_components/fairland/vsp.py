@@ -21,9 +21,10 @@ import binascii
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.exceptions import HomeAssistantError
 
 from .api import FairlandApiClientCommunicationError, FairlandApiClientError
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN
 from .entity import FairlandEntity
 
 if TYPE_CHECKING:
@@ -106,8 +107,8 @@ class FairlandVspEntity(FairlandEntity):
         """Write a new toggle and/or speed, keeping the other byte."""
         current = self._vsp()
         if current is None:
-            LOGGER.error("VSP write skipped: dp %s unreadable", VSP_DP_ID)
-            return
+            msg = f"VSP write refused: dp {VSP_DP_ID} unreadable"
+            raise HomeAssistantError(msg)
         value = encode_vsp(
             current[0] if toggle is None else toggle,
             current[1] if speed is None else speed,
@@ -118,13 +119,14 @@ class FairlandVspEntity(FairlandEntity):
                 VSP_DP_ID,
                 value,
             )
-            # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
-            # 2-4 s zurück (#77). Shared, damit Switch und Select ihn sehen.
-            self._note_shared_pending_write(self._device_id, VSP_DP_ID, value)
-            self.async_write_ha_state()
-            self._schedule_write_refresh()
         except (FairlandApiClientCommunicationError, FairlandApiClientError) as ex:
-            LOGGER.error("Error setting VSP control: %s", ex)
+            msg = f"Error setting VSP control: {ex}"
+            raise HomeAssistantError(msg) from ex
+        # Optimistisch setzen; die Cloud meldet den neuen Wert erst nach
+        # 2-4 s zurück (#77). Shared, damit Switch und Select ihn sehen.
+        self._note_shared_pending_write(self._device_id, VSP_DP_ID, value)
+        self.async_write_ha_state()
+        self._schedule_write_refresh()
 
     async def async_added_to_hass(self) -> None:
         """When entity is added to hass."""
