@@ -29,7 +29,7 @@ Requires Home Assistant **2025.8.0** or newer.
 * Fairland inverter salt chlorinators (i-Salt and OEM rebrands) on the iGarden platform
 * Multiport valve / sand-filter controllers on the iGarden platform
 * iGarden Swim Jet counter-current swimming machines, including the battery-powered X-series (X35-P30 … X20-P10)
-* iGarden InverX7 air-to-water heat pumps for space heating, cooling and hot water (e.g. iGXC11T), new and not yet verified on a device (see #116)
+* iGarden InverX7 air-to-water heat pumps for space heating, cooling and hot water (e.g. iGXC11T)
 * OEM-rebadged variants of the above — Madimack pool pumps (e.g. Inverflow Plus 1.5hp) are Fairland OEM rebrands and run on the same iGarden cloud, so they are supported as well
 
 ## Features
@@ -150,7 +150,7 @@ The integration creates a range of entities depending on the type of device disc
 * **Mode** (select) — cool, heat or auto; **Power Mode** (select) — standard, turbo, silent or auto
 * **Heating Setpoint**, **Cooling Setpoint** and **Hot Water Setpoint** (numbers), limited to the range the installer set on the unit
 * Sensors: zone A, hot water, room and outdoor temperature, water inlet/outlet temperature, water flow, operating status, current mode and power, plus diagnostic input power and output per mode, compressor speed and running time
-* Only zone A is supported for now, and only water-temperature control. Sensors the unit doesn't have fitted are left out. Control from Home Assistant has not been confirmed on a real unit yet (see #116)
+* Only zone A is supported for now, and only water-temperature control. Sensors the unit doesn't have fitted are left out
 
 ## Alarm notifications
 
