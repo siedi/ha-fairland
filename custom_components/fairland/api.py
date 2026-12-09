@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import socket
+import ssl
 from typing import Any
 
 import aiohttp
 
 from .const import ALARM_HISTORY_SIZE, API_REGIONS, DEFAULT_API_REGION, LOGGER
+from .ssl_context import create_ssl_context
 
 
 class FairlandApiClientError(Exception):
@@ -107,11 +109,19 @@ class FairlandApiClient:
         self.token = None
         self.user_id = None
         self._session = session
+        self._ssl_context: ssl.SSLContext | None = None
 
     @property
     def base_url(self) -> str:
         """Base URL of the configured regional API server."""
         return API_REGIONS.get(self.region, API_REGIONS[DEFAULT_API_REGION])
+
+    async def _get_ssl_context(self) -> ssl.SSLContext:
+        """Return the TLS context with the bundled intermediate (#125)."""
+        if self._ssl_context is None:
+            loop = asyncio.get_running_loop()
+            self._ssl_context = await loop.run_in_executor(None, create_ssl_context)
+        return self._ssl_context
 
     def _get_headers(self):
         """Get headers for API requests."""
@@ -147,6 +157,7 @@ class FairlandApiClient:
                     url=url,
                     headers=headers,
                     json=payload,
+                    ssl=await self._get_ssl_context(),
                 )
                 _verify_response_or_raise(response)
                 data = await response.json()
@@ -167,6 +178,7 @@ class FairlandApiClient:
                 url=url,
                 headers=headers,
                 json=payload,
+                ssl=await self._get_ssl_context(),
             )
             response.raise_for_status()
             data = await response.json()
@@ -257,6 +269,7 @@ class FairlandApiClient:
                     url=url,
                     headers=headers,
                     json=payload,
+                    ssl=await self._get_ssl_context(),
                 )
                 if response.status != 200:
                     body = await response.text()
