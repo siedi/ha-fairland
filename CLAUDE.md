@@ -41,6 +41,7 @@ The `scripts/develop` command creates a `config/` directory and starts Home Assi
    - Fetches courtyards (device groups) and devices
    - Gets/sets device data points (dps)
    - The cloud allows only one active session per account (server-side, #69)
+   - Every request passes `ssl=` with the context from `ssl_context.py`, which adds the GeoTrust G2 TLS CN intermediate to certifi: since the 2026-12-09 certificate renewal api-eu/api-hk send their server certificate twice instead of certificate + intermediate, which OpenSSL rejects (#125). Full verification stays on; keep it even if the servers get fixed, it is harmless
 
 2. **FairlandDataUpdateCoordinator** (`coordinator.py`) - Polls API at configurable interval (default 30s)
    - Fetches all devices in selected courtyard
